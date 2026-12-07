@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <main>
@@ -74,6 +74,7 @@
     <p class="hint">iPhone では、出てきた画面で「画像を保存」を選ぶと写真に入ります。LINE で送るときは「オリジナル画質」がおすすめです。</p>
     <ul class="piece-list" id="piece-list"></ul>
     <button type="button" class="button" id="save-all">全部まとめて保存する</button>
+    <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
 
   <!-- 組み立てる画面 -->
@@ -97,6 +98,7 @@
     </div>
     <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
+    <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
 
   <!-- ひとりで遊ぶ画面 -->
@@ -106,13 +108,14 @@
     <div class="board" id="solo-board"></div>
     <p class="status" id="solo-status" role="status"></p>
     <button type="button" class="button" id="solo-shuffle">まぜ直す</button>
+    <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
 
 </main>
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="puzzle-code.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
