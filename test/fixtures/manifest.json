@@ -65,5 +65,25 @@
   "fragHeight": 480,
   "day": 9837,
   "letter": "10年後も、このメンバーで集まろう"
+ },
+ {
+  "file": "v3-6p-1.jpg",
+  "version": 3,
+  "id": 12021462,
+  "cols": 3,
+  "rows": 2,
+  "index": 0,
+  "fragHeight": 1153,
+  "day": 9837
+ },
+ {
+  "file": "v3-6p-5-small.jpg",
+  "version": 3,
+  "id": 12021462,
+  "cols": 3,
+  "rows": 2,
+  "index": 4,
+  "fragHeight": 346,
+  "day": 9837
  }
 ]

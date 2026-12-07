@@ -177,20 +177,26 @@
     });
   });
 
+  // ピースを作る（版3：ジグソーの形）
   function makePieces(img, people, letter) {
     var grid = gridFor(people, img);
-    var frags = cutPhoto(img, grid.cols, grid.rows);
+    var total = grid.cols * grid.rows;
+    var sw = img.naturalWidth / grid.cols, sh = img.naturalHeight / grid.rows;
+    var cellW = Math.round(Math.min(MAX_FRAG, Math.max(MIN_FRAG, sw)));
     var id = newId();
     var day = PC.dayNumber(new Date());
     var label = PC.idLabel(id);
-    var split = PC.splitLetter(letter || '', frags.length);
-    return Promise.all(frags.map(function (frag, i) {
-      var piece = PC.drawPiece(frag, {
+    var split = PC.splitLetter(letter || '', total);
+    var jobs = [];
+    for (var i = 0; i < total; i++) jobs.push(i);
+    return Promise.all(jobs.map(function (i) {
+      var c = i % grid.cols, r = Math.floor(i / grid.cols);
+      var piece = PC.drawJigsawPiece(img, c * sw, r * sh, sw, sh, cellW, {
         id: id, cols: grid.cols, rows: grid.rows, index: i, day: day,
         letterLength: split.length, letterChunk: split.chunks[i]
       });
       return toBlob(piece, 'image/jpeg', 0.92).then(function (blob) {
-        return new File([blob], 'omoide-puzzle-' + label + '-' + (i + 1) + 'of' + frags.length + '.jpg', { type: 'image/jpeg' });
+        return new File([blob], 'omoide-puzzle-' + label + '-' + (i + 1) + 'of' + total + '.jpg', { type: 'image/jpeg' });
       });
     }));
   }
@@ -243,12 +249,17 @@
       readable.forEach(function (r) { counts[r.info.id] = (counts[r.info.id] || 0) + 1; });
       var best = Object.keys(counts).sort(function (x, y) { return counts[y] - counts[x]; })[0];
       var first = readable.filter(function (r) { return String(r.info.id) === best; })[0];
+      var jigsaw = first.info.version === 3;
+      // 版3は、かけらのまわりに余白がある。マスの大きさを出しておく
+      var geo = jigsaw ? PC.jigsawGeometry(first.img.naturalWidth, first.info.fragHeight)
+                       : { cw: first.img.naturalWidth, ch: first.info.fragHeight };
       a = state.assemble = {
         id: first.info.id,
         cols: first.info.cols,
         rows: first.info.rows,
-        fragRatio: first.info.fragHeight / first.img.naturalWidth,
-        width: Math.min(MAX_FRAG, first.img.naturalWidth),
+        jigsaw: jigsaw,
+        fragRatio: geo.ch / geo.cw,
+        width: Math.min(MAX_FRAG, Math.round(geo.cw)),
         pieces: {},
         day: null,
         letterLength: 0,
@@ -280,6 +291,7 @@
 
   // 組み上がった写真を描く。alpha(i) で、はまりかけのピースの濃さを決める
   function drawComposite(g, a, cw, ch, alpha) {
+    if (a.jigsaw) { drawJigsawComposite(g, a, cw, ch, alpha); return; }
     var total = a.cols * a.rows;
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, cw * a.cols, ch * a.rows);
@@ -303,6 +315,49 @@
         var drop = Math.round((1 - k) * ch * 0.06);
         g.drawImage(p.img, 0, 0, p.img.naturalWidth, p.fh, x, y - drop, cw, ch);
       }
+    }
+    g.globalAlpha = 1;
+  }
+
+  // 版3：ジグソーの形のピースを、形の線ちょうどで切ってはめる
+  function drawJigsawComposite(g, a, cw, ch, alpha) {
+    var total = a.cols * a.rows;
+    var M = cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN);   // この大きさでの余白
+    g.globalAlpha = 1;
+    g.fillStyle = '#ebebeb';
+    g.fillRect(0, 0, cw * a.cols, ch * a.rows);
+    // まだのところに文字（凸がとなりにはみ出すので、先に全部のマスを描く）
+    for (var i = 0; i < total; i++) {
+      if (a.pieces[i] && alpha(i) >= 1) continue;
+      g.fillStyle = '#767676';
+      g.font = Math.round(cw * 0.07) + 'px ' + FONT;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText((i + 1) + '枚目はまだ', (i % a.cols) * cw + cw / 2, Math.floor(i / a.cols) * ch + ch / 2);
+    }
+    for (var j = 0; j < total; j++) {
+      var p = a.pieces[j];
+      var k = p ? alpha(j) : 0;
+      if (!p || k <= 0) continue;
+      var drop = Math.round((1 - k) * ch * 0.06);
+      g.save();
+      g.globalAlpha = k;
+      g.translate((j % a.cols) * cw - M, Math.floor(j / a.cols) * ch - M - drop);
+      var path = PC.jigsawPath({ id: a.id, cols: a.cols, rows: a.rows, index: j }, cw, ch, M);
+      g.save();
+      g.clip(path);
+      g.drawImage(p.img, 0, 0, p.img.naturalWidth, p.fh, 0, 0, cw + 2 * M, ch + 2 * M);
+      g.restore();
+      // 線ちょうどで切ると、となりとのあいだに細いすじが出る。
+      // ピースは線より少し外まで写真があるので、線の上をその写真でなぞって埋める
+      var pat = g.createPattern(p.img, 'no-repeat');
+      if (pat && pat.setTransform && window.DOMMatrix) {
+        pat.setTransform(new DOMMatrix().scale((cw + 2 * M) / p.img.naturalWidth, (ch + 2 * M) / p.fh));
+        g.strokeStyle = pat;
+        g.lineWidth = Math.max(2, cw * 0.005);
+        g.stroke(path);
+      }
+      g.restore();
     }
     g.globalAlpha = 1;
   }
