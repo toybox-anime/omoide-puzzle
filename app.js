@@ -19,13 +19,20 @@
 
   function $(id) { return document.getElementById(id); }
 
-  function show(name) {
+  // 画面を切りかえる。スマホの「戻る」でも前の画面に戻れるよう、履歴に残す
+  function show(name, fromHistory) {
     var screens = document.querySelectorAll('.screen');
     for (var i = 0; i < screens.length; i++) {
       screens[i].hidden = screens[i].id !== 'screen-' + name;
     }
+    if (!fromHistory) history.pushState({ screen: name }, '');
     window.scrollTo(0, 0);
   }
+
+  history.replaceState({ screen: 'top' }, '');
+  window.addEventListener('popstate', function (e) {
+    show((e.state && e.state.screen) || 'top', true);
+  });
 
   function loadImage(file) {
     return new Promise(function (resolve, reject) {
@@ -194,7 +201,8 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'button small';
-      btn.textContent = (i + 1) + '枚目を保存・送る';
+      btn.textContent = '保存・送る';
+      btn.setAttribute('aria-label', (i + 1) + '枚目を保存・送る');
       btn.addEventListener('click', function () { saveFiles([file]); });
       li.appendChild(img);
       li.appendChild(btn);
