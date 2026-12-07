@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <main>
@@ -23,6 +23,17 @@
   <section id="screen-top" class="screen">
     <p class="brand">思い出パズル</p>
     <h1><span class="nb">1枚の写真を、</span><span class="nb">みんなで</span><span class="nb">1ピースずつ持つ。</span></h1>
+    <figure class="demo" id="demo">
+      <div class="demo-stage" aria-hidden="true">
+        <div class="demo-tile" style="--c:0;--r:0;--dx:-4%;--dy:-6%;--rot:-7deg"><span>1 / 6</span></div>
+        <div class="demo-tile" style="--c:1;--r:0;--dx:0%;--dy:-8%;--rot:5deg"><span>2 / 6</span></div>
+        <div class="demo-tile" style="--c:2;--r:0;--dx:4%;--dy:-5%;--rot:9deg"><span>3 / 6</span></div>
+        <div class="demo-tile" style="--c:0;--r:1;--dx:-4%;--dy:6%;--rot:6deg"><span>4 / 6</span></div>
+        <div class="demo-tile" style="--c:1;--r:1;--dx:1%;--dy:8%;--rot:-4deg"><span>5 / 6</span></div>
+        <div class="demo-tile" style="--c:2;--r:1;--dx:4%;--dy:5%;--rot:-9deg"><span>6 / 6</span></div>
+      </div>
+      <figcaption class="demo-caption" id="demo-caption">1枚の写真を、6人で分ける。</figcaption>
+    </figure>
     <p class="lead">写真をピースに分けて、友達に1枚ずつ渡します。何年かたって集まったら、持ち寄って組み立てると写真が戻ります。</p>
     <label class="button primary file-button">
       写真を選んでピースを作る
@@ -115,7 +126,8 @@
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="puzzle-code.js?v=9"></script>
+<script src="app.js?v=9"></script>
+<script src="demo.js?v=10"></script>
 </body>
 </html>
