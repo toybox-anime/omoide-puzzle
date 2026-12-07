@@ -119,8 +119,7 @@ p { margin: 0 0 16px; }
 
 .button:focus-visible,
 .text-button:focus-visible,
-.choice:focus-within,
-.tile:focus-visible {
+.choice:focus-within {
   outline: 3px solid #f5a623;
   outline-offset: 2px;
 }
@@ -272,41 +271,17 @@ p { margin: 0 0 16px; }
 
 #assemble-reset { margin-top: 16px; }
 
-/* ひとりで遊ぶ */
-.board {
-  display: grid;
-  gap: 2px;
-  width: 100%;
-  margin: 8px 0 20px;
-  background: var(--paper);
-}
-
-.board.done { gap: 0; }
-
-.tile {
-  position: relative;
-  padding: 0;
-  border: 0;
-  background: var(--paper-deep);
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.tile img {
+/* 指ではめる盤（組み立て・ひとりで遊ぶ） */
+.hand-board {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  margin: 8px 0 16px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.tile.picked::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 4px solid #f5a623;
-}
-
-.tile:disabled { cursor: default; }
+#auto-place { display: block; margin-bottom: 20px; }
 
 footer {
   max-width: 560px;

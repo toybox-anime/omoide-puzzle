@@ -28,6 +28,7 @@
     if (!fromHistory) history.pushState({ screen: name }, '');
     window.scrollTo(0, 0);
     if (name === 'make') drawSplit(false);   // 作ったあとに戻ってきたら、次に作る形を見せる
+    if (name === 'assemble' && hand) hand.fit();
   }
 
   history.replaceState({ screen: 'top' }, '');
@@ -80,27 +81,6 @@
     var g = GRIDS[count];
     var landscape = img.naturalWidth >= img.naturalHeight;
     return landscape ? { cols: g[0], rows: g[1] } : { cols: g[1], rows: g[0] };
-  }
-
-  // 写真を cols×rows に切った canvas の配列を返す
-  function cutPhoto(img, cols, rows) {
-    var srcFragW = img.naturalWidth / cols;
-    var srcFragH = img.naturalHeight / rows;
-    var fragW = Math.round(Math.min(MAX_FRAG, Math.max(MIN_FRAG, srcFragW)));
-    var fragH = Math.round(srcFragH * fragW / srcFragW);
-    var frags = [];
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        var cv = document.createElement('canvas');
-        cv.width = fragW;
-        cv.height = fragH;
-        var g = cv.getContext('2d');
-        g.imageSmoothingQuality = 'high';
-        g.drawImage(img, c * srcFragW, r * srcFragH, srcFragW, srcFragH, 0, 0, fragW, fragH);
-        frags.push(cv);
-      }
-    }
-    return frags;
   }
 
   function newId() {
@@ -331,6 +311,7 @@
         letterLength: 0,
         letterChunks: {},
         shown: {},
+        placed: {},       // 指で（または自動で）はめたピース
         run: 0,
         others: 0,
         unreadable: 0
@@ -350,8 +331,82 @@
         a.letterChunks[r.info.index] = r.info.letterChunk;
       }
     });
-    renderAssembled();
+    startHand();
   }
+
+  /* 指ではめる。まだはめていないピースを、盤の下にばらばらに出す */
+  var hand = null;
+
+  function assembleUnits(a) {
+    var cw = a.width, ch = Math.round(cw * a.fragRatio);
+    return { cw: cw, ch: ch, M: a.jigsaw ? cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN) : 0 };
+  }
+
+  function notesText(a) {
+    var msg = '';
+    if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。';
+    if (a.unreadable) msg += 'ピースとして読めない画像が' + a.unreadable + '枚ありました（スクリーンショットや、切り取った画像は読めません）。';
+    return msg;
+  }
+
+  function startHand() {
+    var a = state.assemble;
+    var todo = Object.keys(a.pieces).map(Number).filter(function (i) { return !a.placed[i]; });
+    if (!todo.length) { stopHand(); renderAssembled(); return; }
+    $('assemble-canvas').hidden = true;
+    $('save-result').hidden = true;
+    $('reunion').hidden = true;
+    $('letter-result').hidden = true;
+    $('assemble-reset').hidden = false;
+    $('auto-place').hidden = false;
+    // 変なところで折り返さないよう、意味のまとまりで分ける
+    var st = $('assemble-status');
+    st.textContent = '';
+    ['ピースを指で動かして、', '上の枠にはめてください。'].forEach(function (t) {
+      var sp = document.createElement('span');
+      sp.className = 'nb';
+      sp.textContent = t;
+      st.appendChild(sp);
+    });
+    st.appendChild(document.createTextNode(notesText(a)));
+    var canvas = $('hand-board');
+    canvas.hidden = false;
+    if (hand) { hand.add(todo); return; }
+    var u = assembleUnits(a);
+    hand = window.PuzzleBoard.create(canvas, {
+      cols: a.cols, rows: a.rows, cellW: u.cw, cellH: u.ch, M: u.M,
+      pathFor: function (i) {
+        if (a.jigsaw) return PC.jigsawPath({ id: a.id, cols: a.cols, rows: a.rows, index: i }, u.cw, u.ch, u.M);
+        var r = new Path2D();
+        r.rect(0, 0, u.cw, u.ch);
+        return r;
+      },
+      paint: function (i, g) {
+        var p = a.pieces[i];
+        g.drawImage(p.img, 0, 0, p.img.naturalWidth, p.fh, 0, 0, u.cw + 2 * u.M, u.ch + 2 * u.M);
+      },
+      pieces: todo,
+      placed: a.placed,
+      onPlace: function (i) { a.placed[i] = true; a.shown[i] = true; },
+      onDone: function () { stopHand(); renderAssembled(); }
+    });
+  }
+
+  function stopHand() {
+    if (hand) hand.destroy();
+    hand = null;
+    $('hand-board').hidden = true;
+    $('auto-place').hidden = true;
+  }
+
+  // 自動ではめる：残りのピースが、上から落ちてきてはまる
+  $('auto-place').addEventListener('click', function () {
+    var a = state.assemble;
+    if (!a) return;
+    Object.keys(a.pieces).forEach(function (i) { a.placed[i] = true; });
+    stopHand();
+    renderAssembled();
+  });
 
   var FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
 
@@ -539,9 +594,7 @@
       var msg = have === total
         ? ''
         : total + '枚のうち' + have + '枚がそろいました。ほかのピースは、あとから足せます。';
-      if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。';
-      if (a.unreadable) msg += 'ピースとして読めない画像が' + a.unreadable + '枚ありました（スクリーンショットや、切り取った画像は読めません）。';
-      $('assemble-status').textContent = msg;
+      $('assemble-status').textContent = msg + notesText(a);
 
       var r = reunionText(a, have, total);
       if (r) {
@@ -583,6 +636,7 @@
 
   $('assemble-reset').addEventListener('click', function () {
     if (state.assemble) state.assemble.run++; // 動いている演出を止める
+    stopHand();
     state.assemble = null;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
@@ -602,78 +656,50 @@
     });
   });
 
+  var soloBoard = null;
+
   function startSolo(n) {
     var img = state.photo;
-    var frags = cutPhoto(img, n, n);
-    var urls = frags.map(function (f) { return f.toDataURL('image/jpeg', 0.9); });
-    state.solo = { n: n, urls: urls, order: shuffled(n * n), picked: -1, moves: 0 };
-    var board = $('solo-board');
-    board.style.gridTemplateColumns = 'repeat(' + n + ', 1fr)';
-    board.style.aspectRatio = img.naturalWidth + ' / ' + img.naturalHeight;
-    $('solo-title').textContent = '2つ選ぶと入れかわります';
+    var cellW = img.naturalWidth / n, cellH = img.naturalHeight / n;
+    var M = Math.min(cellW, cellH) * 0.158;   // 配るピースと同じくらいの凸凹
+    var id = newId();
+    var started = Date.now();
+    if (soloBoard) soloBoard.destroy();
+    state.solo = { n: n };
+    $('solo-title').textContent = 'ピースを指で動かして、はめてください';
     $('solo-status').textContent = '';
-    renderSolo();
-    show('solo');
-  }
-
-  function shuffled(count) {
-    var a = [];
-    for (var i = 0; i < count; i++) a.push(i);
-    do {
-      for (var j = a.length - 1; j > 0; j--) {
-        var k = Math.floor(Math.random() * (j + 1));
-        var t = a[j]; a[j] = a[k]; a[k] = t;
-      }
-    } while (isSolved(a));
-    return a;
-  }
-
-  function isSolved(order) {
-    for (var i = 0; i < order.length; i++) if (order[i] !== i) return false;
-    return true;
-  }
-
-  function renderSolo() {
-    var s = state.solo;
-    var board = $('solo-board');
-    board.innerHTML = '';
-    var done = isSolved(s.order);
-    board.classList.toggle('done', done);
-    s.order.forEach(function (pieceIndex, slot) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'tile' + (slot === s.picked ? ' picked' : '');
-      b.setAttribute('aria-label', (slot + 1) + '番目の場所');
-      b.disabled = done;
-      var im = document.createElement('img');
-      im.src = s.urls[pieceIndex];
-      im.alt = '';
-      b.appendChild(im);
-      b.addEventListener('click', function () { pickTile(slot); });
-      board.appendChild(b);
+    show('solo');   // 盤の幅を測るため、先に画面を出す
+    var all = [];
+    for (var i = 0; i < n * n; i++) all.push(i);
+    soloBoard = window.PuzzleBoard.create($('solo-board'), {
+      cols: n, rows: n, cellW: cellW, cellH: cellH, M: M,
+      pathFor: function (i) { return PC.jigsawPath({ id: id, cols: n, rows: n, index: i }, cellW, cellH, M); },
+      paint: function (i, g) {
+        var x = (i % n) * cellW - M, y = Math.floor(i / n) * cellH - M;
+        drawRegion(g, img, x, y, cellW + 2 * M, cellH + 2 * M);
+      },
+      pieces: all,
+      onDone: function () {
+        var sec = Math.max(1, Math.round((Date.now() - started) / 1000));
+        var time = sec < 60 ? sec + '秒' : Math.floor(sec / 60) + '分' + (sec % 60 ? sec % 60 + '秒' : '');
+        $('solo-title').textContent = 'そろいました';
+        $('solo-status').textContent = n * n + '枚のピースを、' + time + 'で組み上げました。';
+      },
+      drawFinal: function (g, w, h) { g.drawImage(img, 0, 0, w, h); }
     });
-    if (done) {
-      $('solo-title').textContent = 'そろいました';
-      $('solo-status').textContent = s.moves + '回の入れかえで完成しました。';
-    }
   }
 
-  function pickTile(slot) {
-    var s = state.solo;
-    if (s.picked === -1) {
-      s.picked = slot;
-    } else if (s.picked === slot) {
-      s.picked = -1;
-    } else {
-      var t = s.order[slot]; s.order[slot] = s.order[s.picked]; s.order[s.picked] = t;
-      s.picked = -1;
-      s.moves++;
-    }
-    renderSolo();
+  // 写真の一部を描く。写真の外にはみ出すところは描かない
+  function drawRegion(g, img, x, y, w, h) {
+    var x0 = Math.max(0, x), y0 = Math.max(0, y);
+    var x1 = Math.min(img.naturalWidth, x + w), y1 = Math.min(img.naturalHeight, y + h);
+    if (x1 <= x0 || y1 <= y0) return;
+    g.drawImage(img, x0, y0, x1 - x0, y1 - y0, x0 - x, y0 - y, x1 - x0, y1 - y0);
   }
 
   $('solo-shuffle').addEventListener('click', function () { startSolo(state.solo.n); });
 
   // 動作確認用
-  window.__omoide = { state: state, makePieces: makePieces, addPieces: addPieces, loadImage: loadImage };
+  window.__omoide = { state: state, makePieces: makePieces, addPieces: addPieces, loadImage: loadImage,
+    boards: function () { return { hand: hand, solo: soloBoard }; } };
 })();

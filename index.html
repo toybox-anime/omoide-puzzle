@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121c19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <main>
@@ -86,7 +86,7 @@
 
     <div class="solo">
       <h2>ひとりで遊ぶ</h2>
-      <p>この写真で、その場でパズルをします。2つ選ぶと入れかわります。</p>
+      <p>この写真で、その場でジグソーパズルをします。ばらばらのピースを、指で動かしてはめます。</p>
       <div class="row">
         <button type="button" class="button" data-solo="3">9枚で遊ぶ</button>
         <button type="button" class="button" data-solo="4">16枚で遊ぶ</button>
@@ -115,6 +115,8 @@
       <input type="file" id="piece-input" accept="image/*" multiple hidden>
     </label>
     <p class="status" id="assemble-status" role="status"></p>
+    <canvas class="hand-board" id="hand-board" role="img" aria-label="組み立ての盤。下のピースを指で動かして、上の盤にはめます" hidden></canvas>
+    <button type="button" class="text-button" id="auto-place" hidden>自動ではめる</button>
     <div class="reunion" id="reunion" hidden>
       <p class="reunion-title" id="reunion-title"></p>
       <p class="reunion-sub" id="reunion-sub"></p>
@@ -132,8 +134,8 @@
   <!-- ひとりで遊ぶ画面 -->
   <section id="screen-solo" class="screen" hidden>
     <button type="button" class="back" data-go="make">もどる</button>
-    <h1 class="title" id="solo-title">2つ選ぶと入れかわります</h1>
-    <div class="board" id="solo-board"></div>
+    <h1 class="title" id="solo-title">ピースを指で動かして、はめてください</h1>
+    <canvas class="hand-board" id="solo-board" role="img" aria-label="ジグソーパズルの盤。下のピースを指で動かして、上の盤にはめます"></canvas>
     <p class="status" id="solo-status" role="status"></p>
     <button type="button" class="button" id="solo-shuffle">まぜ直す</button>
     <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
@@ -144,7 +146,8 @@
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
 <script src="puzzle-code.js?v=12"></script>
-<script src="app.js?v=15"></script>
+<script src="board.js?v=1"></script>
+<script src="app.js?v=16"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>
