@@ -411,9 +411,15 @@
     g.font = 'bold ' + Math.round(band * 0.24) + 'px ' + FONT;
     g.fillText(r ? r.title : total + '枚のうち' + have + '枚がそろいました', x, y);
     g.fillStyle = '#595959';
-    g.font = Math.round(band * 0.15) + 'px ' + FONT;
     var dates = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + ' → ' + PC.dateLabel(new Date()) + '　' : '';
-    g.fillText(dates + '思い出パズル　' + PC.SITE, x, y + band * 0.36);
+    var line = dates + '思い出パズル　' + PC.SITE;
+    // 横に入りきらないときは、文字を小さくする（アドレスが切れないように）
+    var size = Math.round(band * 0.15);
+    g.font = size + 'px ' + FONT;
+    var room = c.width - x * 2;
+    var tw = g.measureText(line).width;
+    if (tw > room) g.font = Math.floor(size * room / tw) + 'px ' + FONT;
+    g.fillText(line, x, y + band * 0.36);
     return c;
   }
 
