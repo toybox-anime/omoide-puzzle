@@ -59,9 +59,48 @@
     return p;
   }
 
+  /* ---------- 見出しの文字もピース ----------
+   * 見出しの1文字ずつが散らばっていて、写真と一緒に組み上がる。
+   * 画面をずらした量か、はまったピースの数の、多いほうに合わせる。
+   */
+  var heroChars = [];
+  (function splitTitle() {
+    var h = document.getElementById('hero-title');
+    if (!h) return;
+    var n = 0;
+    Array.prototype.forEach.call(h.querySelectorAll('.nb'), function (part) {
+      var text = part.textContent;
+      part.textContent = '';
+      part.setAttribute('aria-hidden', 'true');
+      Array.from(text).forEach(function (ch) {
+        var span = document.createElement('span');
+        span.className = 'hero-char';
+        span.textContent = ch;
+        part.appendChild(span);
+        // 文字ごとに決まった、ばらばらの散らばり方
+        var a = Math.sin(n * 12.9898 + 1) * 43758.5453, b = Math.sin(n * 78.233 + 2) * 12345.6789;
+        var r1 = a - Math.floor(a), r2 = b - Math.floor(b);
+        heroChars.push({ el: span, x: (r1 - 0.5) * 1.1, y: (r2 - 0.5) * 1.2, rot: (r1 - r2) * 50, k: n });
+        n++;
+      });
+    });
+    heroChars.forEach(function (c) { c.n = n; });
+  })();
+
+  function placeTitle(amount) {
+    heroChars.forEach(function (c) {
+      // 文字ごとに少しずつずらして戻る
+      var p = clamp(amount * 2.4 - (c.k / c.n) * 0.6);
+      var q = 1 - p;
+      c.el.style.transform = 'translate(' + (c.x * q) + 'em,' + (c.y * q) + 'em) rotate(' + (c.rot * q) + 'deg)';
+      c.el.style.opacity = String(0.45 + 0.55 * p);
+    });
+  }
+
   function render() {
     var home = 0;
     tiles.forEach(function (t) { if (place(t) === 1 && !t.drag) home++; });
+    placeTitle(Math.max(scroll, home / tiles.length));
     if (home === tiles.length) {
       title.textContent = '3年2か月ぶりに、そろいました。';
       hint.textContent = 'あなたの写真でも、友達と作れます。';
