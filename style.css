@@ -2,7 +2,8 @@
   --ink: #1a1a1a;
   --sub: #595959;
   --line: #d9d9d9;
-  --paper: #ffffff;
+  --paper: #f5f0e6;  /* 古いアルバムの紙のような生成り */
+  --paper-deep: #ebe4d6;
   --main: #1e5a4c;
   --main-press: #164439;
 }
@@ -149,7 +150,7 @@ p { margin: 0 0 16px; }
   max-height: 360px;
   object-fit: contain;
   margin: 0 0 20px;
-  background: #f2f2f2;
+  background: var(--paper-deep);
 }
 
 /* 人数 */
@@ -240,7 +241,7 @@ p { margin: 0 0 16px; }
   position: relative;
   padding: 0;
   border: 0;
-  background: #f2f2f2;
+  background: var(--paper-deep);
   overflow: hidden;
   cursor: pointer;
 }
@@ -307,6 +308,7 @@ textarea {
   font: inherit;
   line-height: 1.6;
   resize: vertical;
+  background: #fff;
 }
 
 textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
@@ -425,6 +427,7 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
 /* はじめの見出し：大きく。文字が1つずつピースになっている */
 .hero-title {
   margin: 0 0 28px;
+  color: var(--main);
   font-size: clamp(28px, 9vw, 56px);
   line-height: 1.25;
   letter-spacing: -0.01em;
