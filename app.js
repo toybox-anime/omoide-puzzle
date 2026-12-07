@@ -83,7 +83,6 @@
     return landscape ? { cols: g[0], rows: g[1] } : { cols: g[1], rows: g[0] };
   }
 
-  // 写真を cols×rows に切った canvas の配列を返す
   function newId() {
     var a = new Uint32Array(1);
     crypto.getRandomValues(a);
