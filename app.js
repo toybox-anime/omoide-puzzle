@@ -331,6 +331,7 @@
         a.letterChunks[r.info.index] = r.info.letterChunk;
       }
     });
+    resetVideo();
     startHand();
   }
 
@@ -411,8 +412,9 @@
   var FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
 
   // 組み上がった写真を描く。alpha(i) で、はまりかけのピースの濃さを決める
-  function drawComposite(g, a, cw, ch, alpha) {
-    if (a.jigsaw) { drawJigsawComposite(g, a, cw, ch, alpha); return; }
+  // quiet のときは「◯枚目はまだ」を書かない（動画用）
+  function drawComposite(g, a, cw, ch, alpha, quiet) {
+    if (a.jigsaw) { drawJigsawComposite(g, a, cw, ch, alpha, quiet); return; }
     var total = a.cols * a.rows;
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, cw * a.cols, ch * a.rows);
@@ -423,7 +425,7 @@
       g.fillStyle = '#ebebeb';
       g.fillRect(x, y, cw, ch);
       var k = p ? alpha(i) : 0;
-      if (k < 1) {
+      if (k < 1 && !quiet) {
         g.fillStyle = '#767676';
         g.font = Math.round(cw * 0.07) + 'px ' + FONT;
         g.textAlign = 'center';
@@ -441,7 +443,7 @@
   }
 
   // 版3：ジグソーの形のピースを、形の線ちょうどで切ってはめる
-  function drawJigsawComposite(g, a, cw, ch, alpha) {
+  function drawJigsawComposite(g, a, cw, ch, alpha, quiet) {
     var total = a.cols * a.rows;
     var M = cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN);   // この大きさでの余白
     g.globalAlpha = 1;
@@ -449,7 +451,7 @@
     g.fillRect(0, 0, cw * a.cols, ch * a.rows);
     // まだのところに文字（凸がとなりにはみ出すので、先に全部のマスを描く）
     for (var i = 0; i < total; i++) {
-      if (a.pieces[i] && alpha(i) >= 1) continue;
+      if (quiet || (a.pieces[i] && alpha(i) >= 1)) continue;
       g.fillStyle = '#767676';
       g.font = Math.round(cw * 0.07) + 'px ' + FONT;
       g.textAlign = 'center';
@@ -567,6 +569,7 @@
     $('save-result').hidden = true;
     $('assemble-reset').hidden = false;
     $('reunion').hidden = true;
+    resetVideo();
 
     var STEP = 220, FADE = 420;
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -608,6 +611,8 @@
         if (run !== a.run) return;
         state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
         $('save-result').hidden = false;
+        // そろったら、組み上がっていく動画も作れる（作れるスマホだけ）
+        if (have === total && videoType()) $('make-video').hidden = false;
       }).catch(function () { /* 保存用の画像が作れないときは、ボタンを出さない */ });
     }
 
@@ -637,6 +642,7 @@
   $('assemble-reset').addEventListener('click', function () {
     if (state.assemble) state.assemble.run++; // 動いている演出を止める
     stopHand();
+    resetVideo();
     state.assemble = null;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
@@ -646,6 +652,167 @@
     this.hidden = true;
     $('assemble-status').textContent = '';
   });
+
+  /* ---------- 組み上がる動画 ---------- */
+
+  // 動画にできる形式。iPhone は mp4、ほかは mp4 か webm
+  function videoType() {
+    if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return null;
+    if (!HTMLCanvasElement.prototype.captureStream) return null;
+    // mp4 は H.264（どのSNSでも読める）を先に。720×1280 が入るレベルを指定する
+    var types = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4d0028', 'video/mp4;codecs=avc1.42e028',
+      'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for (var i = 0; i < types.length; i++) {
+      if (MediaRecorder.isTypeSupported(types[i])) return types[i];
+    }
+    return null;
+  }
+
+  var videoJob = null;
+
+  function resetVideo() {
+    if (videoJob) videoJob.cancel();
+    videoJob = null;
+    state.videoFile = null;
+    $('make-video').hidden = true;
+    $('make-video').disabled = false;
+    $('save-video').hidden = true;
+    $('video-canvas').hidden = true;
+    $('video-status').textContent = '';
+  }
+
+  $('make-video').addEventListener('click', function () {
+    var a = state.assemble;
+    var type = videoType();
+    if (!a || !type || videoJob) return;
+    this.disabled = true;
+    $('video-status').textContent = '動画を作っています。数秒かかります…';
+    videoJob = recordAssembly(a, type, function (file) {
+      videoJob = null;
+      $('make-video').hidden = true;
+      $('video-canvas').hidden = true;
+      if (!file) {
+        $('make-video').disabled = false;
+        $('video-status').textContent = '動画を作れませんでした。もう一度ためしてください。';
+        return;
+      }
+      state.videoFile = file;
+      $('video-status').textContent = '動画ができました。';
+      $('save-video').hidden = false;
+    });
+  });
+
+  $('save-video').addEventListener('click', function () {
+    if (state.videoFile) saveFiles([state.videoFile]);
+  });
+
+  // 縦長（SNSのショート動画の形）で、ピースが1枚ずつはまっていく様子を録画する
+  function recordAssembly(a, type, done) {
+    var VW = 720, VH = 1280, FPS = 30;
+    var total = a.cols * a.rows;
+    // 写真の幅を決める。縦長の写真なら、画面に入るよう小さくする
+    var pw = VW * 0.8;
+    var cw = Math.floor(pw / a.cols), ch = Math.round(cw * a.fragRatio);
+    var card = buildShareImage(a, cw, ch, total, total);
+    var k = Math.min(1, VH * 0.8 / card.height);
+    var cardW = card.width * k, cardH = card.height * k;
+    var cx = (VW - cardW) / 2, cy = (VH - cardH) / 2;
+    var f = Math.round(cw * a.cols * FRAME);
+    var photoH = ch * a.rows;
+
+    var canvas = $('video-canvas');
+    canvas.width = VW;
+    canvas.height = VH;
+    canvas.hidden = false;
+    var g = canvas.getContext('2d');
+
+    var order = [];
+    for (var i = 0; i < total; i++) order.push(i);
+    for (var j = order.length - 1; j > 0; j--) {
+      var r = Math.floor(Math.random() * (j + 1));
+      var t = order[j]; order[j] = order[r]; order[r] = t;
+    }
+    var START = 500, STEP = Math.max(180, Math.min(400, 3600 / total)), FADE = 450;
+    var placedAt = START + (total - 1) * STEP + FADE;
+    var END = placedAt + 600 + 1600;   // 文字が出て、少し止まる
+
+    function draw(ms) {
+      g.globalAlpha = 1;
+      g.fillStyle = '#f5f0e6';
+      g.fillRect(0, 0, VW, VH);
+      g.save();
+      g.translate(cx, cy);
+      g.scale(k, k);
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, card.width, card.height);
+      g.save();
+      g.translate(f, f);
+      drawComposite(g, a, cw, ch, function (n) {
+        return Math.max(0, Math.min(1, (ms - START - order.indexOf(n) * STEP) / FADE));
+      }, true);
+      g.restore();
+      // 下の帯の文字は、そろってから出す
+      var bandY = f + photoH;
+      g.globalAlpha = Math.max(0, Math.min(1, (ms - placedAt) / 600));
+      g.drawImage(card, 0, bandY, card.width, card.height - bandY, 0, bandY, card.width, card.height - bandY);
+      g.restore();
+      g.globalAlpha = 1;
+    }
+
+    var stopped = false, failed = false;
+    var chunks = [];
+    var stream, rec;
+    try {
+      draw(0);
+      stream = canvas.captureStream(FPS);
+      rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5000000 });
+    } catch (e) {
+      card.width = card.height = 0;
+      done(null);
+      return { cancel: function () {} };
+    }
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = function () {
+      stream.getTracks().forEach(function (tr) { tr.stop(); });
+      card.width = card.height = 0;
+      if (failed) return;
+      var base = type.split(';')[0];
+      var blob = new Blob(chunks, { type: base });
+      if (!blob.size) { done(null); return; }
+      var ext = base === 'video/mp4' ? 'mp4' : 'webm';
+      done(new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.' + ext, { type: base }));
+    };
+    rec.onerror = function () { cancel(); done(null); };
+
+    // 画面を離れたら（別のアプリに切りかえたら）、録画が止まるので作り直す
+    function onHide() {
+      if (document.hidden) { cancel(); done(null); }
+    }
+    document.addEventListener('visibilitychange', onHide);
+
+    function cancel() {
+      if (stopped) return;
+      stopped = true;
+      failed = true;
+      document.removeEventListener('visibilitychange', onHide);
+      try { rec.stop(); } catch (e) { /* もう止まっている */ }
+    }
+
+    var start = 0;
+    function frame(now) {
+      if (stopped) return;
+      if (!start) start = now;
+      var ms = now - start;
+      draw(ms);
+      if (ms < END) { requestAnimationFrame(frame); return; }
+      stopped = true;
+      document.removeEventListener('visibilitychange', onHide);
+      rec.stop();
+    }
+    rec.start(250);
+    requestAnimationFrame(frame);
+    return { cancel: cancel };
+  }
 
   /* ---------- ひとりで遊ぶ ---------- */
 

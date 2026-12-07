@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121c19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
 <main>
@@ -127,6 +127,10 @@
       <p id="letter-text"></p>
     </div>
     <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
+    <button type="button" class="button" id="make-video" hidden>組み上がる動画を作る</button>
+    <p class="status" id="video-status" role="status"></p>
+    <canvas id="video-canvas" class="video-canvas" role="img" aria-label="ピースがはまっていく動画を作っているところ" hidden></canvas>
+    <button type="button" class="button" id="save-video" hidden>動画を保存・送る</button>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
     <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
@@ -147,7 +151,7 @@
 </footer>
 <script src="puzzle-code.js?v=12"></script>
 <script src="board.js?v=1"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>
