@@ -425,7 +425,7 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
 /* はじめの見出し：大きく。文字が1つずつピースになっている */
 .hero-title {
   margin: 0 0 28px;
-  font-size: clamp(34px, 9.6vw, 56px);
+  font-size: clamp(28px, 9vw, 56px);
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
@@ -436,7 +436,7 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
   will-change: transform;
 }
 
-main { overflow-x: clip; }
+main { overflow-x: hidden; overflow-x: clip; }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-char { transform: none !important; opacity: 1 !important; transition: none; }
