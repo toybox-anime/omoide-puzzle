@@ -38,7 +38,9 @@
   }
 
   function toBlob(canvas, type, quality) {
-    return new Promise(function (resolve) { canvas.toBlob(resolve, type, quality); });
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('toBlob')); }, type, quality);
+    });
   }
 
   // 保存・送る。共有の画面が使えればそれを、なければダウンロード。
@@ -138,9 +140,9 @@
   function updateLetterCount() {
     var cap = PC.letterCapacity(state.people);
     var box = $('letter');
-    box.maxLength = cap;
-    if (box.value.length > cap) box.value = box.value.slice(0, cap);
-    $('letter-count').textContent = state.people + '人なら' + cap + '文字まで。あと' + (cap - box.value.length) + '文字';
+    var left = cap - box.value.length;
+    $('letter-count').textContent = state.people + '人なら' + cap + '文字まで。' +
+      (left >= 0 ? 'あと' + left + '文字' : (-left) + '文字多いので、そのままだと最後が入りません');
   }
 
   $('letter').addEventListener('input', updateLetterCount);
@@ -155,6 +157,8 @@
       renderPieceList(files);
       $('pieces-title').textContent = files.length + '枚のピースができました';
       show('pieces');
+    }).catch(function () {
+      alert('ピースを作れませんでした。もう少し小さい写真か、少ない人数で試してください。');
     }).finally(function () {
       btn.disabled = false;
       btn.textContent = 'ピースを作る';
@@ -340,7 +344,9 @@
 
   function renderAssembled() {
     var a = state.assemble;
-    var cw = a.width, ch = Math.round(cw * a.fragRatio);
+    // スマホの画面の大きさの上限（iPhone は約1670万画素）より十分小さくする
+    var limit = Math.floor(Math.sqrt(12000000 / (a.cols * (a.fragRatio * a.rows + 0.16 * a.cols))));
+    var cw = Math.min(a.width, limit), ch = Math.round(cw * a.fragRatio);
     var canvas = $('assemble-canvas');
     canvas.width = cw * a.cols;
     canvas.height = ch * a.rows;
@@ -400,7 +406,7 @@
         if (run !== a.run) return;
         state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
         $('save-result').hidden = false;
-      });
+      }).catch(function () { /* 保存用の画像が作れないときは、ボタンを出さない */ });
     }
 
     $('assemble-status').textContent = fresh.length ? 'ピースをはめています…' : '';
@@ -427,6 +433,7 @@
   });
 
   $('assemble-reset').addEventListener('click', function () {
+    if (state.assemble) state.assemble.run++; // 動いている演出を止める
     state.assemble = null;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
