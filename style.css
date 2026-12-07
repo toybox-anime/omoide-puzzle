@@ -421,3 +421,23 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) {
   .demo-tile, .demo-tile span { transition: none; }
 }
+
+/* はじめの見出し：大きく。文字が1つずつピースになっている */
+.hero-title {
+  margin: 0 0 28px;
+  font-size: clamp(34px, 9.6vw, 56px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.hero-char {
+  display: inline-block;
+  transition: transform 0.25s ease-out, opacity 0.25s;
+  will-change: transform;
+}
+
+main { overflow-x: clip; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-char { transform: none !important; opacity: 1 !important; transition: none; }
+}
