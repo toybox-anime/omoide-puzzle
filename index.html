@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f5f0e6">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <main>
@@ -41,11 +41,20 @@
       </figcaption>
     </figure>
     <p class="lead">写真をピースに分けて、友達に1枚ずつ渡します。何年かたって集まったら、持ち寄って組み立てると写真が戻ります。</p>
-    <label class="button primary file-button">
+    <label class="button primary file-button piece-button">
       写真を選んでピースを作る
       <input type="file" id="photo-input" accept="image/*" hidden>
     </label>
     <p class="sub-action">ピースを持っている人は <button type="button" class="text-button" data-go="assemble">組み立てる</button></p>
+
+    <div class="howto">
+      <h2>使いかた</h2>
+      <ol class="howto-list">
+        <li><svg class="howto-pic" data-scene="split" viewBox="0 0 160 100" aria-hidden="true"></svg><p><span class="nb">写真を、</span><span class="nb">人数分のピースに分けます。</span></p></li>
+        <li><svg class="howto-pic" data-scene="keep" viewBox="0 0 160 100" aria-hidden="true"></svg><p><span class="nb">1人1枚ずつ、</span><span class="nb">スマホに持っておきます。</span></p></li>
+        <li><svg class="howto-pic" data-scene="meet" viewBox="0 0 160 100" aria-hidden="true"></svg><p><span class="nb">何年かたって集まったら、</span><span class="nb">持ち寄って組み立てます。</span></p></li>
+      </ol>
+    </div>
 
     <div class="notes">
       <h2>写真はどこにも送られません</h2>
@@ -133,7 +142,7 @@
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
 <script src="puzzle-code.js?v=9"></script>
-<script src="app.js?v=9"></script>
-<script src="demo.js?v=17"></script>
+<script src="app.js?v=10"></script>
+<script src="demo.js?v=19"></script>
 </body>
 </html>

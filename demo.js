@@ -245,6 +245,34 @@
     t.el.addEventListener('pointercancel', end);
   });
 
+  /* ---------- 使いかたの絵 ----------
+   * 見本と同じ形のピースで、分ける・持っておく・集まる の3つの場面を描く。
+   */
+  (function drawHowto() {
+    var COLORS = ['#1e5a4c', '#2b6e5e', '#3a8270', '#4a9583', '#5aa896', '#6bbaa8'];
+    var BOX = 45, CELL = 30, M = 7.5;  // 箱 45 = マス 30 + 凸の余白 7.5 ずつ
+    var SCENES = {
+      // マスの左上の位置 [x, y, 回転]
+      split: function (c, r) { return [31 + c * 34, 14 + r * 38, 0]; },
+      keep: function (c, r, i) {
+        return [[6, 6, -12], [64, 2, 8], [122, 10, 14], [18, 62, 10], [72, 64, -9], [126, 58, -15]][i];
+      },
+      meet: function (c, r) { return [35 + c * CELL, 20 + r * CELL, 0]; }
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('.howto-pic'), function (svg) {
+      var where = SCENES[svg.getAttribute('data-scene')];
+      if (!where) return;
+      var html = '';
+      for (var i = 0; i < 6; i++) {
+        var c = i % 3, r = Math.floor(i / 3);
+        var w = where(c, r, i);
+        html += '<path fill="' + COLORS[i] + '" d="' + piecePath(c, r, BOX) + '" transform="translate(' +
+          (w[0] - M) + ' ' + (w[1] - M) + ') rotate(' + w[2] + ' ' + (M + CELL / 2) + ' ' + (M + CELL / 2) + ')"/>';
+      }
+      svg.innerHTML = html;
+    });
+  })();
+
   // 画面の幅が変わったら、ピースの形を切り直す（別の画面にいるあいだに変わったときも）
   if (window.ResizeObserver) new ResizeObserver(cutPieces).observe(stage);
 
