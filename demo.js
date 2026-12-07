@@ -32,6 +32,85 @@
 
   var scroll = 0;
 
+  /* ---------- ジグソーの形 ----------
+   * 1マスを 100 とし、箱（150×150）の中の 25〜125 がマス。凸は外へ最大 22 出る。
+   * となり合う辺は、片方が凸ならもう片方が凹になる。
+   */
+  var SIDE_V = [[1, -1], [-1, 1]]; // [行][列と列のあいだ]：1 = 左のピースが右へ凸
+  var SIDE_H = [-1, 1, -1];        // [列]：1 = 上のピースが下へ凸
+  // 辺の形（辺の長さを 1 として、進む向き t と外向き h）
+  var KNOB = [
+    [0.37, 0], [0.42, 0, 0.43, 0.04, 0.40, 0.09], [0.36, 0.17, 0.42, 0.22, 0.50, 0.22],
+    [0.58, 0.22, 0.64, 0.17, 0.60, 0.09], [0.57, 0.04, 0.58, 0, 0.63, 0], [1, 0]
+  ];
+
+  function edgeSigns(c, r) {
+    return {
+      top: r === 0 ? 0 : -SIDE_H[c],
+      right: c === 2 ? 0 : SIDE_V[r][c],
+      bottom: r === 1 ? 0 : SIDE_H[c],
+      left: c === 0 ? 0 : -SIDE_V[r][c - 1]
+    };
+  }
+
+  // 箱の大きさ size(px) のときの、ピースの形（clip-path の path）
+  function piecePath(c, r, size) {
+    var k = size / 150;
+    var sg = edgeSigns(c, r);
+    var corners = [[25, 25], [125, 25], [125, 125], [25, 125]];
+    var signs = [sg.top, sg.right, sg.bottom, sg.left];
+    var d = 'M' + (25 * k) + ' ' + (25 * k);
+    function pt(a, dx, dy, nx, ny, t, h, sign) {
+      return ((a[0] + dx * t * 100 + nx * h * 100 * sign) * k).toFixed(2) + ' ' +
+             ((a[1] + dy * t * 100 + ny * h * 100 * sign) * k).toFixed(2);
+    }
+    for (var i = 0; i < 4; i++) {
+      var a = corners[i], b = corners[(i + 1) % 4];
+      var dx = (b[0] - a[0]) / 100, dy = (b[1] - a[1]) / 100;
+      var nx = dy, ny = -dx; // 外向き
+      if (!signs[i]) { d += ' L' + (b[0] * k) + ' ' + (b[1] * k); continue; }
+      KNOB.forEach(function (seg) {
+        if (seg.length === 2) d += ' L' + pt(a, dx, dy, nx, ny, seg[0], seg[1], signs[i]);
+        else d += ' C' + pt(a, dx, dy, nx, ny, seg[0], seg[1], signs[i]) + ' ' +
+                         pt(a, dx, dy, nx, ny, seg[2], seg[3], signs[i]) + ' ' +
+                         pt(a, dx, dy, nx, ny, seg[4], seg[5], signs[i]);
+      });
+    }
+    return d + ' Z';
+  }
+
+  var cutSize = 0;
+  function cutPieces() {
+    var size = tiles.length ? tiles[0].el.clientWidth : 0;
+    if (!size || size === cutSize) return;
+    cutSize = size;
+    tiles.forEach(function (t, i) {
+      t.el.style.clipPath = 'path("' + piecePath(i % 3, Math.floor(i / 3), size) + '")';
+    });
+  }
+
+  /* ---------- 年が進む・フィルムの日付 ----------
+   * 今日から 3年2か月（38か月）たつと、そろう。
+   */
+  var yearEl = document.getElementById('demo-year');
+  var stampEl = document.getElementById('demo-stamp');
+  var today = new Date();
+  var MONTHS = 38;
+  function monthAfter(n) { return new Date(today.getFullYear(), today.getMonth() + n, 1); }
+  var meet = monthAfter(MONTHS);
+  if (stampEl) {
+    stampEl.textContent = "'" + String(meet.getFullYear()).slice(-2) + ' ' +
+      (meet.getMonth() + 1) + ' ' + Math.min(today.getDate(), 28);
+  }
+
+  function placeTime(amount, done) {
+    if (yearEl) {
+      var m = monthAfter(done ? MONTHS : Math.round(amount * MONTHS));
+      yearEl.innerHTML = m.getFullYear() + '<small>.' + (m.getMonth() + 1) + '</small>';
+    }
+    if (stampEl) stampEl.classList.toggle('is-shown', done);
+  }
+
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
 
   // 0 = 散らばっている、1 = 元の場所
@@ -98,9 +177,15 @@
   }
 
   function render() {
-    var home = 0;
-    tiles.forEach(function (t) { if (place(t) === 1 && !t.drag) home++; });
+    var home = 0, sum = 0;
+    cutPieces();
+    tiles.forEach(function (t) {
+      var p = place(t);
+      sum += p;
+      if (p === 1 && !t.drag) home++;
+    });
     placeTitle(Math.max(scroll, home / tiles.length));
+    placeTime(sum / tiles.length, home === tiles.length);
     if (home === tiles.length) {
       title.textContent = '3年2か月ぶりに、そろいました。';
       hint.textContent = 'あなたの写真でも、友達と作れます。';
@@ -123,7 +208,7 @@
       ticking = false;
       var top = document.getElementById('screen-top');
       if (top && top.hidden) return;
-      scroll = clamp(window.scrollY / (stage.clientHeight * 0.9));
+      scroll = clamp(window.scrollY / (stage.clientHeight * 0.6));
       render();
     });
   }
@@ -150,7 +235,8 @@
       var o = offset(t, t.drag.p);
       var dist = Math.hypot(o.x + t.drag.x, o.y + t.drag.y);
       // 元の場所の近くで離したら、はまる
-      if (e.type === 'pointerup' && dist < t.el.clientWidth * 0.4) t.snapped = true;
+      // （箱はマスの 1.5 倍の大きさ）
+      if (e.type === 'pointerup' && dist < t.el.clientWidth / 1.5 * 0.4) t.snapped = true;
       t.drag = null;
       t.el.classList.remove('is-dragging');
       render();
@@ -158,6 +244,9 @@
     t.el.addEventListener('pointerup', end);
     t.el.addEventListener('pointercancel', end);
   });
+
+  // 画面の幅が変わったら、ピースの形を切り直す（別の画面にいるあいだに変わったときも）
+  if (window.ResizeObserver) new ResizeObserver(cutPieces).observe(stage);
 
   onScroll();
   render();
