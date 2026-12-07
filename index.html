@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main>
@@ -86,12 +86,16 @@
       <input type="file" id="piece-input" accept="image/*" multiple hidden>
     </label>
     <p class="status" id="assemble-status" role="status"></p>
+    <div class="reunion" id="reunion" hidden>
+      <p class="reunion-title" id="reunion-title"></p>
+      <p class="reunion-sub" id="reunion-sub"></p>
+    </div>
     <canvas id="assemble-canvas" class="result" hidden></canvas>
     <div class="letter-result" id="letter-result" hidden>
       <h2 id="letter-heading"></h2>
       <p id="letter-text"></p>
     </div>
-    <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存する</button>
+    <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
   </section>
 
@@ -108,7 +112,7 @@
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="puzzle-code.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

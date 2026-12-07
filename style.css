@@ -323,3 +323,15 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
   font-size: 18px;
   white-space: pre-wrap;
 }
+
+/* そろったとき */
+.reunion { margin: 8px 0 16px; }
+
+.reunion-title {
+  margin: 0 0 4px;
+  font-size: 26px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.reunion-sub { margin: 0; color: var(--sub); }
