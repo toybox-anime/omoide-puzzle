@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>思い出パズル</title>
 <meta name="description" content="写真をパズルのピースに分けて、友達と1枚ずつ持っておく。何年かたって集まったら、組み立てて写真を完成させる。">
-<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="思い出パズル">
+<meta property="og:title" content="思い出パズル：1枚の写真を、みんなで1ピースずつ持つ">
+<meta property="og:description" content="写真をピースに分けて、友達に1枚ずつ渡す。何年かたって集まったら、組み立てて写真に戻す。写真はどこにも送られません。">
+<meta property="og:url" content="https://toybox-anime.github.io/omoide-puzzle/">
+<meta property="og:image" content="https://toybox-anime.github.io/omoide-puzzle/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main>
@@ -26,6 +35,8 @@
       <p>ピース作りも組み立ても、このスマホの中だけで行います。写真をこのサイトに預けることはありません。ピースは、それぞれが自分のスマホの写真に保存しておきます。</p>
       <h2>全員そろわなくても組めます</h2>
       <p>集まった分だけで組み立てられます。来られなかった人の場所は、空いたままになります。</p>
+      <h2>そろったら読める手紙</h2>
+      <p>ピースを作るときに、ひとこと書いておけます。全員のピースがそろったときに読めます。</p>
     </div>
   </section>
 
@@ -37,6 +48,12 @@
     <fieldset class="choices" id="people-choices">
       <legend class="visually-hidden">人数</legend>
     </fieldset>
+    <div class="field">
+      <label for="letter" class="field-label">そろったら読める手紙</label>
+      <p class="hint">書かなくても大丈夫です。ピースに分けて入れておき、全員のピースがそろったときに読めます。</p>
+      <textarea id="letter" rows="3" placeholder="例：10年後も、このメンバーで集まろう"></textarea>
+      <p class="hint" id="letter-count" aria-live="polite"></p>
+    </div>
     <button type="button" class="button primary" id="make-button">ピースを作る</button>
 
     <div class="solo">
@@ -69,8 +86,16 @@
       <input type="file" id="piece-input" accept="image/*" multiple hidden>
     </label>
     <p class="status" id="assemble-status" role="status"></p>
+    <div class="reunion" id="reunion" hidden>
+      <p class="reunion-title" id="reunion-title"></p>
+      <p class="reunion-sub" id="reunion-sub"></p>
+    </div>
     <canvas id="assemble-canvas" class="result" hidden></canvas>
-    <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存する</button>
+    <div class="letter-result" id="letter-result" hidden>
+      <h2 id="letter-heading"></h2>
+      <p id="letter-text"></p>
+    </div>
+    <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
   </section>
 
@@ -87,7 +112,7 @@
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js"></script>
-<script src="app.js"></script>
+<script src="puzzle-code.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

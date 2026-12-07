@@ -27,12 +27,6 @@
     window.scrollTo(0, 0);
   }
 
-  function today() {
-    var d = new Date();
-    function two(n) { return (n < 10 ? '0' : '') + n; }
-    return d.getFullYear() + '.' + two(d.getMonth() + 1) + '.' + two(d.getDate());
-  }
-
   function loadImage(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -44,7 +38,9 @@
   }
 
   function toBlob(canvas, type, quality) {
-    return new Promise(function (resolve) { canvas.toBlob(resolve, type, quality); });
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('toBlob')); }, type, quality);
+    });
   }
 
   // 保存・送る。共有の画面が使えればそれを、なければダウンロード。
@@ -132,36 +128,55 @@
       input.name = 'people';
       input.value = n;
       if (n === state.people) input.checked = true;
-      input.addEventListener('change', function () { state.people = n; });
+      input.addEventListener('change', function () { state.people = n; updateLetterCount(); });
       label.appendChild(input);
       label.appendChild(document.createTextNode(n + '人'));
       box.appendChild(label);
     });
   })();
 
+  /* ---------- そろったら読める手紙 ---------- */
+
+  function updateLetterCount() {
+    var cap = PC.letterCapacity(state.people);
+    var box = $('letter');
+    var left = cap - box.value.length;
+    $('letter-count').textContent = state.people + '人なら' + cap + '文字まで。' +
+      (left >= 0 ? 'あと' + left + '文字' : (-left) + '文字多いので、そのままだと最後が入りません');
+  }
+
+  $('letter').addEventListener('input', updateLetterCount);
+  updateLetterCount();
+
   $('make-button').addEventListener('click', function () {
     var btn = this;
     btn.disabled = true;
     btn.textContent = '作っています…';
-    makePieces(state.photo, state.people).then(function (files) {
+    makePieces(state.photo, state.people, $('letter').value.trim()).then(function (files) {
       state.pieceFiles = files;
       renderPieceList(files);
       $('pieces-title').textContent = files.length + '枚のピースができました';
       show('pieces');
+    }).catch(function () {
+      alert('ピースを作れませんでした。もう少し小さい写真か、少ない人数で試してください。');
     }).finally(function () {
       btn.disabled = false;
       btn.textContent = 'ピースを作る';
     });
   });
 
-  function makePieces(img, people) {
+  function makePieces(img, people, letter) {
     var grid = gridFor(people, img);
     var frags = cutPhoto(img, grid.cols, grid.rows);
     var id = newId();
-    var date = today();
+    var day = PC.dayNumber(new Date());
     var label = PC.idLabel(id);
+    var split = PC.splitLetter(letter || '', frags.length);
     return Promise.all(frags.map(function (frag, i) {
-      var piece = PC.drawPiece(frag, { id: id, cols: grid.cols, rows: grid.rows, index: i, date: date });
+      var piece = PC.drawPiece(frag, {
+        id: id, cols: grid.cols, rows: grid.rows, index: i, day: day,
+        letterLength: split.length, letterChunk: split.chunks[i]
+      });
       return toBlob(piece, 'image/jpeg', 0.92).then(function (blob) {
         return new File([blob], 'omoide-puzzle-' + label + '-' + (i + 1) + 'of' + frags.length + '.jpg', { type: 'image/jpeg' });
       });
@@ -204,6 +219,7 @@
   });
 
   function addPieces(results) {
+    if (state.assemble) state.assemble.run++; // 動いている演出を止める
     var a = state.assemble;
     var readable = results.filter(function (r) { return r.info; });
     var unreadable = results.length - readable.length;
@@ -221,6 +237,11 @@
         fragRatio: first.info.fragHeight / first.img.naturalWidth,
         width: Math.min(MAX_FRAG, first.img.naturalWidth),
         pieces: {},
+        day: null,
+        letterLength: 0,
+        letterChunks: {},
+        shown: {},
+        run: 0,
         others: 0,
         unreadable: 0
       };
@@ -233,51 +254,178 @@
     readable.forEach(function (r) {
       if (r.info.id !== a.id) { a.others++; return; }
       a.pieces[r.info.index] = { img: r.img, fh: r.info.fragHeight };
+      if (r.info.version >= 2) {
+        a.day = r.info.day;
+        a.letterLength = r.info.letterLength;
+        a.letterChunks[r.info.index] = r.info.letterChunk;
+      }
     });
     renderAssembled();
   }
 
-  function renderAssembled() {
-    var a = state.assemble;
-    var cw = a.width, ch = Math.round(cw * a.fragRatio);
-    var canvas = $('assemble-canvas');
-    canvas.width = cw * a.cols;
-    canvas.height = ch * a.rows;
-    var g = canvas.getContext('2d');
+  var FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
+
+  // 組み上がった写真を描く。alpha(i) で、はまりかけのピースの濃さを決める
+  function drawComposite(g, a, cw, ch, alpha) {
+    var total = a.cols * a.rows;
     g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    var total = a.cols * a.rows, have = 0;
+    g.fillRect(0, 0, cw * a.cols, ch * a.rows);
     for (var i = 0; i < total; i++) {
       var x = (i % a.cols) * cw, y = Math.floor(i / a.cols) * ch;
       var p = a.pieces[i];
-      if (p) {
-        have++;
-        g.drawImage(p.img, 0, 0, p.img.naturalWidth, p.fh, x, y, cw, ch);
-      } else {
-        g.fillStyle = '#ebebeb';
-        g.fillRect(x, y, cw, ch);
+      g.globalAlpha = 1;
+      g.fillStyle = '#ebebeb';
+      g.fillRect(x, y, cw, ch);
+      var k = p ? alpha(i) : 0;
+      if (k < 1) {
         g.fillStyle = '#767676';
-        g.font = Math.round(cw * 0.07) + 'px "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
+        g.font = Math.round(cw * 0.07) + 'px ' + FONT;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
         g.fillText((i + 1) + '枚目はまだ', x + cw / 2, y + ch / 2);
       }
+      if (p && k > 0) {
+        g.globalAlpha = k;
+        // 少し上から落ちてきて、はまる
+        var drop = Math.round((1 - k) * ch * 0.06);
+        g.drawImage(p.img, 0, 0, p.img.naturalWidth, p.fh, x, y - drop, cw, ch);
+      }
     }
-    canvas.hidden = false;
+    g.globalAlpha = 1;
+  }
 
-    var msg = have === total
-      ? '全部そろいました。' + total + '枚のピースで写真が戻りました。'
-      : total + '枚のうち' + have + '枚がそろいました。ほかのピースは、あとから足せます。';
-    if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。';
-    if (a.unreadable) msg += 'ピースとして読めない画像が' + a.unreadable + '枚ありました（スクリーンショットや、切り取った画像は読めません）。';
-    $('assemble-status').textContent = msg;
+  // 「3年2か月ぶりに」など。from, to は Date（日付だけ）
+  function elapsedLabel(from, to) {
+    var months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+    if (to.getDate() < from.getDate()) months--;
+    var days = Math.round((to - from) / 86400000);
+    if (days <= 0) return null;
+    if (months < 1) return days + '日ぶりに';
+    var y = Math.floor(months / 12), m = months % 12;
+    return (y ? y + '年' : '') + (m ? m + 'か月' : '') + 'ぶりに';
+  }
+
+  function reunionText(a, have, total) {
+    if (have < total) return null;
+    if (a.day === null) return { title: 'そろいました', sub: total + '枚のピースで、写真が戻りました。' };
+    var from = PC.dayToDate(a.day);
+    var now = new Date();
+    var to = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var since = elapsedLabel(from, to);
+    var fromLabel = from.getFullYear() + '年' + (from.getMonth() + 1) + '月' + from.getDate() + '日';
+    if (!since) return { title: 'そろいました', sub: '今日分けたピースが、' + total + '枚そろいました。' };
+    return { title: since + 'そろいました', sub: fromLabel + 'に' + total + '人で分けたピースが、また集まりました。' };
+  }
+
+  // 保存・送る用の1枚：写真の下に、ひとことの帯をつける
+  function buildShareImage(a, cw, ch, have, total) {
+    var w = cw * a.cols, h = ch * a.rows;
+    var band = Math.round(Math.max(w * 0.16, 140));
+    var c = document.createElement('canvas');
+    c.width = w;
+    c.height = h + band;
+    var g = c.getContext('2d');
+    drawComposite(g, a, cw, ch, function () { return 1; });
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, h, w, band);
+    var pad = Math.round(band * 0.22);
+    var r = reunionText(a, have, total);
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillStyle = '#1a1a1a';
+    g.font = 'bold ' + Math.round(band * 0.24) + 'px ' + FONT;
+    g.fillText(r ? r.title : total + '枚のうち' + have + '枚がそろいました', pad, h + pad * 0.8);
+    g.fillStyle = '#595959';
+    g.font = Math.round(band * 0.15) + 'px ' + FONT;
+    var dates = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + ' → ' + PC.dateLabel(new Date()) + '　' : '';
+    g.fillText(dates + '思い出パズル　' + PC.SITE, pad, h + pad * 0.8 + band * 0.36);
+    return c;
+  }
+
+  function renderAssembled() {
+    var a = state.assemble;
+    // スマホの画面の大きさの上限（iPhone は約1670万画素）より十分小さくする
+    var limit = Math.floor(Math.sqrt(12000000 / (a.cols * (a.fragRatio * a.rows + 0.16 * a.cols))));
+    var cw = Math.min(a.width, limit), ch = Math.round(cw * a.fragRatio);
+    var canvas = $('assemble-canvas');
+    canvas.width = cw * a.cols;
+    canvas.height = ch * a.rows;
+    canvas.hidden = false;
+    var g = canvas.getContext('2d');
+    var total = a.cols * a.rows, have = 0;
+    var fresh = [];
+    for (var i = 0; i < total; i++) {
+      if (!a.pieces[i]) continue;
+      have++;
+      if (!a.shown[i]) fresh.push(i);
+    }
 
     $('save-result').hidden = true;
     $('assemble-reset').hidden = false;
-    toBlob(canvas, 'image/jpeg', 0.92).then(function (blob) {
-      state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
-      $('save-result').hidden = false;
-    });
+    $('reunion').hidden = true;
+
+    var STEP = 220, FADE = 420;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var start = performance.now();
+    var run = ++a.run;
+
+    function alphaAt(t) {
+      return function (i) {
+        var order = fresh.indexOf(i);
+        if (order === -1) return 1;
+        return Math.max(0, Math.min(1, (t - order * STEP) / FADE));
+      };
+    }
+
+    function frame(now) {
+      if (run !== a.run) return; // 新しいピースが足された
+      var t = reduce ? Infinity : now - start;
+      drawComposite(g, a, cw, ch, alphaAt(t));
+      if (fresh.length && t < fresh.length * STEP + FADE) { requestAnimationFrame(frame); return; }
+      fresh.forEach(function (i) { a.shown[i] = true; });
+      finish();
+    }
+
+    function finish() {
+      var msg = have === total
+        ? ''
+        : total + '枚のうち' + have + '枚がそろいました。ほかのピースは、あとから足せます。';
+      if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。';
+      if (a.unreadable) msg += 'ピースとして読めない画像が' + a.unreadable + '枚ありました（スクリーンショットや、切り取った画像は読めません）。';
+      $('assemble-status').textContent = msg;
+
+      var r = reunionText(a, have, total);
+      if (r) {
+        $('reunion-title').textContent = r.title;
+        $('reunion-sub').textContent = r.sub;
+        $('reunion').hidden = false;
+      }
+      renderLetter(have, total);
+
+      toBlob(buildShareImage(a, cw, ch, have, total), 'image/jpeg', 0.92).then(function (blob) {
+        if (run !== a.run) return;
+        state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
+        $('save-result').hidden = false;
+      }).catch(function () { /* 保存用の画像が作れないときは、ボタンを出さない */ });
+    }
+
+    $('assemble-status').textContent = fresh.length ? 'ピースをはめています…' : '';
+    requestAnimationFrame(frame);
+  }
+
+  function renderLetter(have, total) {
+    var a = state.assemble;
+    var box = $('letter-result');
+    if (!a.letterLength) { box.hidden = true; return; }
+    box.hidden = false;
+    var text = have === total ? PC.joinLetter(a.letterLength, a.letterChunks, total) : null;
+    if (text) {
+      $('letter-heading').textContent = 'ピースを作った日の手紙';
+      $('letter-text').textContent = text;
+    } else {
+      $('letter-heading').textContent = '手紙が入っています';
+      $('letter-text').textContent = '全員のピースがそろうと読めます。あと' + (total - have) + '枚です。';
+    }
   }
 
   $('save-result').addEventListener('click', function () {
@@ -285,9 +433,12 @@
   });
 
   $('assemble-reset').addEventListener('click', function () {
+    if (state.assemble) state.assemble.run++; // 動いている演出を止める
     state.assemble = null;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
+    $('letter-result').hidden = true;
+    $('reunion').hidden = true;
     $('save-result').hidden = true;
     this.hidden = true;
     $('assemble-status').textContent = '';
