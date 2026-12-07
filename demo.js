@@ -38,7 +38,20 @@
     at(4800 + 6 * 320 + 500, function () {
       say('3年2か月ぶりに、そろいました。');
     });
-    at(11000, run);
+    // はじめの画面が出ているときだけ、くり返す
+    at(11000, function () {
+      var top = document.getElementById('screen-top');
+      if (top && top.hidden) { waitForTop(); return; }
+      run();
+    });
+  }
+
+  function waitForTop() {
+    var top = document.getElementById('screen-top');
+    var obs = new MutationObserver(function () {
+      if (!top.hidden) { obs.disconnect(); run(); }
+    });
+    obs.observe(top, { attributes: true, attributeFilter: ['hidden'] });
   }
 
   if (reduce) {
