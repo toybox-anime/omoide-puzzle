@@ -6,6 +6,25 @@
   --paper-deep: #ebe4d6;
   --main: #1e5a4c;
   --main-press: #164439;
+  --on-main: #ffffff;     /* メインの色の上の文字 */
+  --field: #ffffff;       /* 文字を書く欄 */
+  --field-line: #949494;
+}
+
+/* スマホが暗い画面の設定なら、夜の色 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #ece7dc;
+    --sub: #a7b0ab;
+    --line: #3a4843;
+    --paper: #121c19;
+    --paper-deep: #1b2925;
+    --main: #7cc4ae;
+    --main-press: #5fae96;
+    --on-main: #10201b;
+    --field: #1b2925;
+    --field-line: #5b6b65;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -86,7 +105,7 @@ p { margin: 0 0 16px; }
 
 .button.primary {
   background: var(--main);
-  color: #fff;
+  color: var(--on-main);
 }
 
 .button.primary:active { background: var(--main-press); }
@@ -153,6 +172,13 @@ p { margin: 0 0 16px; }
   background: var(--paper-deep);
 }
 
+/* 選んだ写真が、その場でピースに割れる */
+.split-preview {
+  width: auto;
+  max-height: none;
+  background: none;
+}
+
 /* 人数 */
 .choices {
   display: flex;
@@ -183,7 +209,7 @@ p { margin: 0 0 16px; }
 .choice:has(input:checked) {
   border-color: var(--main);
   background: var(--main);
-  color: #fff;
+  color: var(--on-main);
   font-weight: 700;
 }
 
@@ -205,6 +231,22 @@ p { margin: 0 0 16px; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px 16px;
+}
+
+/* できたピースを、トランプを配るように1枚ずつ並べる */
+.piece-list li {
+  animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+@keyframes deal {
+  from { transform: translate(-30vw, -40px) rotate(-14deg) scale(0.6); opacity: 0; }
+  60% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece-list li { animation: none; }
 }
 
 .piece-list img {
@@ -307,12 +349,13 @@ textarea {
   display: block;
   width: 100%;
   padding: 12px;
-  border: 1px solid #949494;
+  border: 1px solid var(--field-line);
   border-radius: 8px;
   font: inherit;
   line-height: 1.6;
   resize: vertical;
-  background: #fff;
+  background: var(--field);
+  color: var(--ink);
 }
 
 textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
@@ -388,8 +431,8 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
   bottom: 16.667%;
   padding: 2px 8px;
   background: #fff;
-  border: 1px solid var(--line);
-  color: var(--ink);
+  border: 1px solid #d9d9d9;
+  color: #1a1a1a;          /* ピースの白い帯なので、夜の色でも黒い文字 */
   font-size: 13px;
   font-weight: 700;
   pointer-events: none;

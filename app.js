@@ -27,6 +27,7 @@
     }
     if (!fromHistory) history.pushState({ screen: name }, '');
     window.scrollTo(0, 0);
+    if (name === 'make') drawSplit(false);   // 作ったあとに戻ってきたら、次に作る形を見せる
   }
 
   history.replaceState({ screen: 'top' }, '');
@@ -116,8 +117,9 @@
     if (!file) return;
     loadImage(file).then(function (img) {
       state.photo = img;
-      $('make-preview').src = img.src;
+      state.previewId = newId();
       show('make');
+      drawSplit(true);
     }).catch(function () {
       alert('この写真は読みこめませんでした。別の写真を選んでください。');
     });
@@ -140,12 +142,74 @@
       input.name = 'people';
       input.value = n;
       if (n === state.people) input.checked = true;
-      input.addEventListener('change', function () { state.people = n; updateLetterCount(); });
+      input.addEventListener('change', function () { state.people = n; updateLetterCount(); drawSplit(true); });
       label.appendChild(input);
       label.appendChild(document.createTextNode(n + '人'));
       box.appendChild(label);
     });
   })();
+
+  /* ---------- 選んだ写真が、その場でピースに割れる ----------
+   * 作るときと同じ番号で形を決めるので、見えている形のままピースになる。
+   */
+  var splitRun = 0;
+  var smallPhoto = { img: null, canvas: null };
+
+  function drawSplit(animate) {
+    var img = state.photo;
+    var cv = $('make-preview');
+    if (!img || !cv.parentNode.clientWidth) return;
+    var grid = gridFor(state.people, img);
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var ratio = img.naturalWidth / img.naturalHeight;
+    var w = Math.min(cv.parentNode.clientWidth, 360 * ratio), h = w / ratio;
+    cv.style.width = Math.round(w) + 'px';
+    cv.style.height = Math.round(h) + 'px';
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    var W = cv.width, H = cv.height;
+
+    // 大きな写真を毎回描くと重いので、画面の大きさに縮めたものを使う
+    if (smallPhoto.img !== img || smallPhoto.canvas.width !== W) {
+      smallPhoto.img = img;
+      smallPhoto.canvas = document.createElement('canvas');
+      smallPhoto.canvas.width = W;
+      smallPhoto.canvas.height = H;
+      smallPhoto.canvas.getContext('2d').drawImage(img, 0, 0, W, H);
+    }
+    var photo = smallPhoto.canvas;
+
+    var gapMax = Math.min(W / grid.cols, H / grid.rows) * 0.07;
+    var pad = gapMax * (Math.max(grid.cols, grid.rows) - 1) / 2 + 1;
+    var cw = (W - 2 * pad) / grid.cols, ch = (H - 2 * pad) / grid.rows;
+    var M = cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN);
+    var g = cv.getContext('2d');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var run = ++splitRun, start = performance.now();
+
+    function frame(now) {
+      if (run !== splitRun) return;
+      var t = (animate && !reduce) ? Math.min(1, (now - start) / 380) : 1;
+      var gap = gapMax * (1 - Math.pow(1 - t, 3));
+      g.clearRect(0, 0, W, H);
+      for (var i = 0; i < grid.cols * grid.rows; i++) {
+        var c = i % grid.cols, r = Math.floor(i / grid.cols);
+        var ox = (c - (grid.cols - 1) / 2) * gap, oy = (r - (grid.rows - 1) / 2) * gap;
+        var path = PC.jigsawPath({ id: state.previewId, cols: grid.cols, rows: grid.rows, index: i }, cw, ch, M);
+        g.save();
+        g.translate(pad + c * cw - M + ox, pad + r * ch - M + oy);
+        g.clip(path);
+        g.drawImage(photo, -(c * cw - M), -(r * ch - M), cw * grid.cols, ch * grid.rows);
+        g.restore();
+      }
+      if (t < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', function () {
+    if (!$('screen-make').hidden) drawSplit(false);
+  });
 
   /* ---------- そろったら読める手紙 ---------- */
 
@@ -183,7 +247,8 @@
     var total = grid.cols * grid.rows;
     var sw = img.naturalWidth / grid.cols, sh = img.naturalHeight / grid.rows;
     var cellW = Math.round(Math.min(MAX_FRAG, Math.max(MIN_FRAG, sw)));
-    var id = newId();
+    var id = state.previewId || newId();   // 割れて見えていた形のまま作る
+    state.previewId = newId();              // 同じ写真でもう一度作るときは、別のパズルにする
     var day = PC.dayNumber(new Date());
     var label = PC.idLabel(id);
     var split = PC.splitLetter(letter || '', total);
@@ -206,6 +271,7 @@
     list.innerHTML = '';
     files.forEach(function (file, i) {
       var li = document.createElement('li');
+      li.style.setProperty('--i', i);   // 1枚ずつ、配るように順番に出す
       var img = document.createElement('img');
       img.src = URL.createObjectURL(file);
       img.alt = (i + 1) + '枚目のピース';
