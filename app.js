@@ -659,7 +659,9 @@
   function videoType() {
     if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return null;
     if (!HTMLCanvasElement.prototype.captureStream) return null;
-    var types = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    // mp4 は H.264（どのSNSでも読める）を先に。720×1280 が入るレベルを指定する
+    var types = ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4d0028', 'video/mp4;codecs=avc1.42e028',
+      'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     for (var i = 0; i < types.length; i++) {
       if (MediaRecorder.isTypeSupported(types[i])) return types[i];
     }
