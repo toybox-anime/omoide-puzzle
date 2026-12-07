@@ -8,6 +8,8 @@
  * 何年たっても読めるように、形式を変えるときは新しい版を足し、古い版の読み方は消さないこと。
  *   版1（2026-12-07〜）：32マス×2段。どのパズルの何番目か、だけ。
  *   版2：32マス×9段。作った日、そろったら読める手紙のかけら、サイトのアドレスの行を足した。
+ *   版3：マスの並びは版2と同じ（版の数だけ 3）。写真のかけらがジグソーの形になった。
+ *        かけらのまわりに、凸の入る白い余白（ピース画像の幅の 0.12）がある。
  */
 (function () {
   'use strict';
@@ -20,6 +22,7 @@
   var V2 = { version: 2, rows: 9, text: 0.215, sync: [1, 1, 0, 1] };
   V2.strip = V2.text + V2.rows / CELLS;          // 0.215 + 0.28125
   var V2_UNITS = 12;                             // 1枚に入る手紙の文字数（UTF-16 の単位）
+  var V3_MARGIN = 0.12;                          // 版3：かけらのまわりの余白（ピース画像の幅に対して）
 
   /* ---------- 0/1 の並びの道具 ---------- */
 
@@ -73,9 +76,9 @@
    * 288マス：目印4 版4 番号24 横3 縦3 何枚目6 作った日16 手紙の長さ7
    *          手紙のかけら 16×12 予備13 しらべ用16
    */
-  function encodeV2(info) {
+  function encodeV2(info, version) {
     var bits = V2.sync.slice();
-    pushNumber(bits, 2, 4);
+    pushNumber(bits, version || 2, 4);
     pushNumber(bits, info.id, 24);
     pushNumber(bits, info.cols - 1, 3);
     pushNumber(bits, info.rows - 1, 3);
@@ -96,10 +99,11 @@
   function decodeV2(bits) {
     for (var i = 0; i < 4; i++) if (bits[i] !== V2.sync[i]) return null;
     if (crc(bits.slice(0, 272), 16, 0x1021) !== readNumber(bits, 272, 16)) return null;
-    if (readNumber(bits, 4, 4) !== 2) return null;
+    var version = readNumber(bits, 4, 4);       // 版2と版3はマスの並びが同じ
+    if (version !== 2 && version !== 3) return null;
     if (readNumber(bits, 259, 13) !== 0) return null;
     var info = {
-      version: 2,
+      version: version,
       id: readNumber(bits, 8, 24),
       cols: readNumber(bits, 32, 3) + 1,
       rows: readNumber(bits, 35, 3) + 1,
@@ -162,6 +166,66 @@
     return ('000000' + id.toString(16).toUpperCase()).slice(-6);
   }
 
+  /* ---------- ジグソーの形（版3） ----------
+   * となり合う辺は、片方が凸ならもう片方が凹。向きはパズルの番号から決まるので、
+   * 何年たっても、どのピースからでも同じ形が作れる。外側の辺はまっすぐ。
+   */
+  // 辺の形：凸の幅の中心からのずれ t（-0.13〜0.13）と、外向きの高さ h（最大 0.22）。単位は L
+  var KNOB = [
+    [-0.13, 0], [-0.08, 0, -0.07, 0.04, -0.10, 0.09], [-0.14, 0.17, -0.08, 0.22, 0, 0.22],
+    [0.08, 0.22, 0.14, 0.17, 0.10, 0.09], [0.07, 0.04, 0.08, 0, 0.13, 0]
+  ];
+
+  // kind 0 = 左右のピースのあいだ、1 = 上下のピースのあいだ。1 なら手前（左・上）のピースが凸
+  function edgeSign(id, kind, at) {
+    var h = (Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(at * 2 + kind + 1, 0x85ebca6b)) >>> 0;
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+    h ^= h >>> 12;
+    return (h & 1) ? 1 : -1;
+  }
+
+  // ピース画像の幅 W と、かけらの高さ FH から、余白・マスの大きさ・凸の大きさを出す
+  function jigsawGeometry(W, FH) {
+    var M = W * V3_MARGIN;
+    var cw = W - 2 * M, ch = FH - 2 * M;
+    return { M: M, cw: cw, ch: ch, L: Math.min(cw, ch, M / 0.26) };
+  }
+
+  // 箱（マス＋まわりの余白 M）の左上を原点にした、ピースの形
+  function jigsawPath(info, cw, ch, M) {
+    var L = Math.min(cw, ch, M / 0.26);
+    var c = info.index % info.cols, r = Math.floor(info.index / info.cols);
+    var signs = [
+      r === 0 ? 0 : -edgeSign(info.id, 1, (r - 1) * info.cols + c),
+      c === info.cols - 1 ? 0 : edgeSign(info.id, 0, r * info.cols + c),
+      r === info.rows - 1 ? 0 : edgeSign(info.id, 1, r * info.cols + c),
+      c === 0 ? 0 : -edgeSign(info.id, 0, r * info.cols + c - 1)
+    ];
+    var corners = [[M, M], [M + cw, M], [M + cw, M + ch], [M, M + ch]];
+    var path = new Path2D();
+    path.moveTo(M, M);
+    for (var i = 0; i < 4; i++) {
+      var a = corners[i], b = corners[(i + 1) % 4];
+      var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      var dx = (b[0] - a[0]) / len, dy = (b[1] - a[1]) / len;
+      var nx = dy, ny = -dx, sg = signs[i];   // 外向き
+      if (sg) {
+        var mx = a[0] + dx * len / 2, my = a[1] + dy * len / 2;
+        var pt = function (t, h) {
+          return [mx + dx * t * L + nx * h * L * sg, my + dy * t * L + ny * h * L * sg];
+        };
+        KNOB.forEach(function (seg) {
+          if (seg.length === 2) { var p = pt(seg[0], seg[1]); path.lineTo(p[0], p[1]); return; }
+          var p1 = pt(seg[0], seg[1]), p2 = pt(seg[2], seg[3]), p3 = pt(seg[4], seg[5]);
+          path.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+        });
+      }
+      path.lineTo(b[0], b[1]);
+    }
+    path.closePath();
+    return path;
+  }
+
   /* ---------- 描く ---------- */
 
   var FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
@@ -188,15 +252,66 @@
    */
   function drawPiece(frag, info) {
     var w = frag.width, fh = frag.height;
-    var sh = Math.round(w * V2.strip);
     var c = document.createElement('canvas');
     c.width = w;
-    c.height = fh + sh;
+    c.height = fh + Math.round(w * V2.strip);
     var g = c.getContext('2d');
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, w, c.height);
     g.drawImage(frag, 0, 0);
+    drawStrip(g, w, fh, c.height, info, 2);
+    return c;
+  }
 
+  /*
+   * 版3：ジグソーの形のピースを1枚描く（いまはこちらを使う）。
+   * img：元の写真、sx, sy, sw, sh：元の写真でのマスの位置、cellW：ピースのマスの幅(px)
+   */
+  function drawJigsawPiece(img, sx, sy, sw, sh, cellW, info) {
+    var W = Math.round(cellW / (1 - 2 * V3_MARGIN));
+    var M = W * V3_MARGIN, cw = W - 2 * M;
+    var k = cw / sw;                         // 元の写真 → ピース
+    var FH = Math.round(sh * k + 2 * M);
+    var ch = FH - 2 * M;
+
+    // マスのまわりも含めた写真（写真の外は白）
+    var region = document.createElement('canvas');
+    region.width = W;
+    region.height = FH;
+    var rg = region.getContext('2d');
+    rg.fillStyle = '#ffffff';
+    rg.fillRect(0, 0, W, FH);
+    rg.imageSmoothingQuality = 'high';
+    var x0 = Math.max(0, sx - M / k), y0 = Math.max(0, sy - M / k);
+    var x1 = Math.min(img.naturalWidth || img.width, sx + sw + M / k);
+    var y1 = Math.min(img.naturalHeight || img.height, sy + sh + M / k);
+    rg.drawImage(img, x0, y0, x1 - x0, y1 - y0, M + (x0 - sx) * k, M + (y0 - sy) * k, (x1 - x0) * k, (y1 - y0) * k);
+
+    var c = document.createElement('canvas');
+    c.width = W;
+    c.height = FH + Math.round(W * V2.strip);
+    var g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, W, c.height);
+    var path = jigsawPath(info, cw, ch, M);
+    g.save();
+    g.clip(path);
+    g.drawImage(region, 0, 0);
+    g.restore();
+    // 形の線より少し外まで写真をのばしておく。組み立てるときは線ちょうどで切るので、
+    // 送って画像がぼやけても、つなぎ目に白いすじが出ない
+    g.save();
+    g.strokeStyle = g.createPattern(region, 'no-repeat');
+    g.lineWidth = Math.max(4, W * 0.04);
+    g.lineJoin = 'round';
+    g.stroke(path);
+    g.restore();
+    drawStrip(g, W, FH, c.height, info, 3);
+    return c;
+  }
+
+  // 下の白い帯（文字とマス）。版2と版3で同じ
+  function drawStrip(g, w, fh, height, info, version) {
     var pad = Math.round(w * 0.045);
     var top = fh + Math.round(w * 0.032);
     g.textBaseline = 'top';
@@ -218,8 +333,7 @@
     g.font = Math.round(w * 0.028) + 'px ' + FONT;
     g.fillText(SITE, pad, top + Math.round(w * 0.128));
 
-    drawCells(g, encodeV2(info), w, c.height, V2.rows);
-    return c;
+    drawCells(g, encodeV2(info, version), w, height, V2.rows);
   }
 
   /* ---------- 読む ---------- */
@@ -286,6 +400,10 @@
   window.PuzzleCode = {
     SITE: SITE,
     drawPiece: drawPiece,
+    drawJigsawPiece: drawJigsawPiece,
+    jigsawGeometry: jigsawGeometry,
+    jigsawPath: jigsawPath,
+    V3_MARGIN: V3_MARGIN,
     readPiece: readPiece,
     idLabel: idLabel,
     letterCapacity: letterCapacity,
