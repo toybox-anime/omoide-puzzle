@@ -10,12 +10,14 @@
 <meta property="og:title" content="思い出パズル：1枚の写真を、みんなで1ピースずつ持つ">
 <meta property="og:description" content="写真をピースに分けて、友達に1枚ずつ渡す。何年かたって集まったら、組み立てて写真に戻す。写真はどこにも送られません。">
 <meta property="og:url" content="https://toybox-anime.github.io/omoide-puzzle/">
-<meta property="og:image" content="https://toybox-anime.github.io/omoide-puzzle/og.png">
+<meta property="og:image" content="https://toybox-anime.github.io/omoide-puzzle/og.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#f5f0e6">
-<link rel="stylesheet" href="style.css?v=18">
+<meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121c19" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <main>
@@ -70,7 +72,7 @@
   <section id="screen-make" class="screen" hidden>
     <button type="button" class="back" data-go="top">もどる</button>
     <h1 class="title">何人で分けますか</h1>
-    <img id="make-preview" class="preview" alt="選んだ写真">
+    <canvas id="make-preview" class="preview split-preview" role="img" aria-label="選んだ写真を、人数分のピースに分けたところ"></canvas>
     <fieldset class="choices" id="people-choices">
       <legend class="visually-hidden">人数</legend>
     </fieldset>
@@ -142,7 +144,7 @@
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
 <script src="puzzle-code.js?v=12"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=15"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>
