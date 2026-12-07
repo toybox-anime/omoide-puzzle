@@ -31,7 +31,12 @@
 
   history.replaceState({ screen: 'top' }, '');
   window.addEventListener('popstate', function (e) {
-    show((e.state && e.state.screen) || 'top', true);
+    var name = (e.state && e.state.screen) || 'top';
+    // 開き直したあとは写真やピースが残っていないので、はじめの画面にする
+    if ((name === 'make' && !state.photo) ||
+        (name === 'pieces' && !state.pieceFiles.length) ||
+        (name === 'solo' && !state.solo)) name = 'top';
+    show(name, true);
   });
 
   function loadImage(file) {
