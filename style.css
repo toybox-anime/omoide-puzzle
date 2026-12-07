@@ -222,6 +222,10 @@ p { margin: 0 0 16px; }
   width: 100%;
   height: auto;
   margin: 8px 0 20px;
+  /* インスタント写真のような白いフチ（下だけ広く） */
+  padding: 4% 4% 12%;
+  background: #fff;
+  border: 1px solid var(--line);
 }
 
 #assemble-reset { margin-top: 16px; }
@@ -479,4 +483,57 @@ main { overflow-x: hidden; overflow-x: clip; }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-char { transform: none !important; opacity: 1 !important; transition: none; }
+}
+
+/* はじめの画面の大きなボタン：右に凸、左に凹のあるピースの形 */
+.piece-button {
+  margin-left: 12px;
+  width: calc(100% - 24px);
+  transition: transform 0.15s ease-out;
+}
+
+.piece-button::before,
+.piece-button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  border-radius: 50%;
+}
+
+.piece-button::before { left: -13px; background: var(--paper); }   /* 凹 */
+.piece-button::after { right: -12px; background: var(--main); }    /* 凸 */
+.piece-button:active { transform: translateX(4px); }
+.piece-button:active::after { background: var(--main-press); }
+
+/* 使いかた：ピースの絵と、ひとこと */
+.howto { margin-top: 56px; }
+
+.howto-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.howto-list li {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.howto-list p { margin: 0; }
+
+.howto-pic { width: 96px; height: 60px; display: block; }
+
+/* とても狭い画面では、ふつうに折り返す */
+@media (max-width: 359px) {
+  .howto-list .nb { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piece-button { transition: none; }
 }

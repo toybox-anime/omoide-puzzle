@@ -330,35 +330,50 @@
     return { title: since + 'そろいました', sub: fromLabel + 'に' + total + '人で分けたピースが、また集まりました。' };
   }
 
-  // 保存・送る用の1枚：写真の下に、ひとことの帯をつける
+  // 保存・送る用の1枚：インスタント写真のような白いフチ。下のフチは広く、ひとことを書く
+  var FRAME = 0.04;   // まわりのフチ（写真の幅に対して）
+  var BAND = 0.16;    // 下のひとことの帯（写真の幅に対して）
   function buildShareImage(a, cw, ch, have, total) {
     var w = cw * a.cols, h = ch * a.rows;
-    var band = Math.round(Math.max(w * 0.16, 140));
+    var f = Math.round(w * FRAME);
+    var band = Math.round(Math.max(w * BAND, 140));
     var c = document.createElement('canvas');
-    c.width = w;
-    c.height = h + band;
+    c.width = w + f * 2;
+    c.height = f + h + band;
     var g = c.getContext('2d');
-    drawComposite(g, a, cw, ch, function () { return 1; });
     g.fillStyle = '#ffffff';
-    g.fillRect(0, h, w, band);
-    var pad = Math.round(band * 0.22);
+    g.fillRect(0, 0, c.width, c.height);
+    g.save();
+    g.translate(f, f);
+    drawComposite(g, a, cw, ch, function () { return 1; });
+    g.restore();
+    var x = f;                                   // 文字の左は写真の左にそろえる
+    var y = f + h + Math.round(band * 0.18);     // 写真のすぐ下から
     var r = reunionText(a, have, total);
     g.textAlign = 'left';
     g.textBaseline = 'top';
     g.fillStyle = '#1a1a1a';
     g.font = 'bold ' + Math.round(band * 0.24) + 'px ' + FONT;
-    g.fillText(r ? r.title : total + '枚のうち' + have + '枚がそろいました', pad, h + pad * 0.8);
+    g.fillText(r ? r.title : total + '枚のうち' + have + '枚がそろいました', x, y);
     g.fillStyle = '#595959';
-    g.font = Math.round(band * 0.15) + 'px ' + FONT;
     var dates = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + ' → ' + PC.dateLabel(new Date()) + '　' : '';
-    g.fillText(dates + '思い出パズル　' + PC.SITE, pad, h + pad * 0.8 + band * 0.36);
+    var line = dates + '思い出パズル　' + PC.SITE;
+    // 横に入りきらないときは、文字を小さくする（アドレスが切れないように）
+    var size = Math.round(band * 0.15);
+    g.font = size + 'px ' + FONT;
+    var room = c.width - x * 2;
+    var tw = g.measureText(line).width;
+    if (tw > room) g.font = Math.floor(size * room / tw) + 'px ' + FONT;
+    g.fillText(line, x, y + band * 0.36);
     return c;
   }
 
   function renderAssembled() {
     var a = state.assemble;
     // スマホの画面の大きさの上限（iPhone は約1670万画素）より十分小さくする
-    var limit = Math.floor(Math.sqrt(12000000 / (a.cols * (a.fragRatio * a.rows + 0.16 * a.cols))));
+    // 保存用の画像は、写真＋まわりのフチ＋下の帯の大きさになる
+    var limit = Math.floor(Math.sqrt(12000000 /
+      ((1 + 2 * FRAME) * a.cols * (a.fragRatio * a.rows + (FRAME + BAND) * a.cols))));
     var cw = Math.min(a.width, limit), ch = Math.round(cw * a.fragRatio);
     var canvas = $('assemble-canvas');
     canvas.width = cw * a.cols;
