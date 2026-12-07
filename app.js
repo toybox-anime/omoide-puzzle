@@ -27,12 +27,6 @@
     window.scrollTo(0, 0);
   }
 
-  function today() {
-    var d = new Date();
-    function two(n) { return (n < 10 ? '0' : '') + n; }
-    return d.getFullYear() + '.' + two(d.getMonth() + 1) + '.' + two(d.getDate());
-  }
-
   function loadImage(file) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -132,18 +126,31 @@
       input.name = 'people';
       input.value = n;
       if (n === state.people) input.checked = true;
-      input.addEventListener('change', function () { state.people = n; });
+      input.addEventListener('change', function () { state.people = n; updateLetterCount(); });
       label.appendChild(input);
       label.appendChild(document.createTextNode(n + '人'));
       box.appendChild(label);
     });
   })();
 
+  /* ---------- そろったら読める手紙 ---------- */
+
+  function updateLetterCount() {
+    var cap = PC.letterCapacity(state.people);
+    var box = $('letter');
+    box.maxLength = cap;
+    if (box.value.length > cap) box.value = box.value.slice(0, cap);
+    $('letter-count').textContent = state.people + '人なら' + cap + '文字まで。あと' + (cap - box.value.length) + '文字';
+  }
+
+  $('letter').addEventListener('input', updateLetterCount);
+  updateLetterCount();
+
   $('make-button').addEventListener('click', function () {
     var btn = this;
     btn.disabled = true;
     btn.textContent = '作っています…';
-    makePieces(state.photo, state.people).then(function (files) {
+    makePieces(state.photo, state.people, $('letter').value.trim()).then(function (files) {
       state.pieceFiles = files;
       renderPieceList(files);
       $('pieces-title').textContent = files.length + '枚のピースができました';
@@ -154,14 +161,18 @@
     });
   });
 
-  function makePieces(img, people) {
+  function makePieces(img, people, letter) {
     var grid = gridFor(people, img);
     var frags = cutPhoto(img, grid.cols, grid.rows);
     var id = newId();
-    var date = today();
+    var day = PC.dayNumber(new Date());
     var label = PC.idLabel(id);
+    var split = PC.splitLetter(letter || '', frags.length);
     return Promise.all(frags.map(function (frag, i) {
-      var piece = PC.drawPiece(frag, { id: id, cols: grid.cols, rows: grid.rows, index: i, date: date });
+      var piece = PC.drawPiece(frag, {
+        id: id, cols: grid.cols, rows: grid.rows, index: i, day: day,
+        letterLength: split.length, letterChunk: split.chunks[i]
+      });
       return toBlob(piece, 'image/jpeg', 0.92).then(function (blob) {
         return new File([blob], 'omoide-puzzle-' + label + '-' + (i + 1) + 'of' + frags.length + '.jpg', { type: 'image/jpeg' });
       });
@@ -221,6 +232,9 @@
         fragRatio: first.info.fragHeight / first.img.naturalWidth,
         width: Math.min(MAX_FRAG, first.img.naturalWidth),
         pieces: {},
+        day: null,
+        letterLength: 0,
+        letterChunks: {},
         others: 0,
         unreadable: 0
       };
@@ -233,6 +247,11 @@
     readable.forEach(function (r) {
       if (r.info.id !== a.id) { a.others++; return; }
       a.pieces[r.info.index] = { img: r.img, fh: r.info.fragHeight };
+      if (r.info.version >= 2) {
+        a.day = r.info.day;
+        a.letterLength = r.info.letterLength;
+        a.letterChunks[r.info.index] = r.info.letterChunk;
+      }
     });
     renderAssembled();
   }
@@ -271,6 +290,7 @@
     if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。';
     if (a.unreadable) msg += 'ピースとして読めない画像が' + a.unreadable + '枚ありました（スクリーンショットや、切り取った画像は読めません）。';
     $('assemble-status').textContent = msg;
+    renderLetter(have, total);
 
     $('save-result').hidden = true;
     $('assemble-reset').hidden = false;
@@ -278,6 +298,21 @@
       state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
       $('save-result').hidden = false;
     });
+  }
+
+  function renderLetter(have, total) {
+    var a = state.assemble;
+    var box = $('letter-result');
+    if (!a.letterLength) { box.hidden = true; return; }
+    box.hidden = false;
+    var text = have === total ? PC.joinLetter(a.letterLength, a.letterChunks, total) : null;
+    if (text) {
+      $('letter-heading').textContent = 'ピースを作った日の手紙';
+      $('letter-text').textContent = text;
+    } else {
+      $('letter-heading').textContent = '手紙が入っています';
+      $('letter-text').textContent = '全員のピースがそろうと読めます。あと' + (total - have) + '枚です。';
+    }
   }
 
   $('save-result').addEventListener('click', function () {
@@ -288,6 +323,7 @@
     state.assemble = null;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
+    $('letter-result').hidden = true;
     $('save-result').hidden = true;
     this.hidden = true;
     $('assemble-status').textContent = '';

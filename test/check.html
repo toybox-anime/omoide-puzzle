@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>思い出パズル：古いピースの確認</title></head>
+<body>
+<h1>古いピースが今も読めるか</h1>
+<p>fixtures/ の見本（すでに配られた形のピース）を、今の読み方で読みます。全部 OK でなければ出さないこと。</p>
+<pre id="out">読んでいます…</pre>
+<script src="../puzzle-code.js"></script>
+<script>
+(async function () {
+  var out = [];
+  var man = await (await fetch('fixtures/manifest.json', { cache: 'no-store' })).json();
+  for (var m of man) {
+    var img = new Image();
+    img.src = 'fixtures/' + m.file;
+    await img.decode();
+    var r = PuzzleCode.readPiece(img);
+    var ok = r && r.version === (m.version || 1) && r.id === m.id && r.index === m.index &&
+      r.cols === m.cols && r.rows === m.rows && r.fragHeight === m.fragHeight;
+    out.push((ok ? 'OK  ' : 'NG  ') + m.file + (ok ? '' : '  ' + JSON.stringify(r)));
+  }
+  document.getElementById('out').textContent = out.join('\n');
+})();
+</script>
+</body>
+</html>

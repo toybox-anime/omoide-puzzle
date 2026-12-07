@@ -14,7 +14,7 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main>
@@ -35,6 +35,8 @@
       <p>ピース作りも組み立ても、このスマホの中だけで行います。写真をこのサイトに預けることはありません。ピースは、それぞれが自分のスマホの写真に保存しておきます。</p>
       <h2>全員そろわなくても組めます</h2>
       <p>集まった分だけで組み立てられます。来られなかった人の場所は、空いたままになります。</p>
+      <h2>そろったら読める手紙</h2>
+      <p>ピースを作るときに、ひとこと書いておけます。全員のピースがそろったときに読めます。</p>
     </div>
   </section>
 
@@ -46,6 +48,12 @@
     <fieldset class="choices" id="people-choices">
       <legend class="visually-hidden">人数</legend>
     </fieldset>
+    <div class="field">
+      <label for="letter" class="field-label">そろったら読める手紙</label>
+      <p class="hint">書かなくても大丈夫です。ピースに分けて入れておき、全員のピースがそろったときに読めます。</p>
+      <textarea id="letter" rows="3" placeholder="例：10年後も、このメンバーで集まろう"></textarea>
+      <p class="hint" id="letter-count" aria-live="polite"></p>
+    </div>
     <button type="button" class="button primary" id="make-button">ピースを作る</button>
 
     <div class="solo">
@@ -79,6 +87,10 @@
     </label>
     <p class="status" id="assemble-status" role="status"></p>
     <canvas id="assemble-canvas" class="result" hidden></canvas>
+    <div class="letter-result" id="letter-result" hidden>
+      <h2 id="letter-heading"></h2>
+      <p id="letter-text"></p>
+    </div>
     <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存する</button>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
   </section>
@@ -96,7 +108,7 @@
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js"></script>
-<script src="app.js"></script>
+<script src="puzzle-code.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

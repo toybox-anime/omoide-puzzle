@@ -1,0 +1,69 @@
+[
+ {
+  "file": "v1-2p-1.jpg",
+  "version": 1,
+  "id": 11692966,
+  "cols": 2,
+  "rows": 1,
+  "index": 0,
+  "fragHeight": 1440
+ },
+ {
+  "file": "v1-2p-2.jpg",
+  "version": 1,
+  "id": 11692966,
+  "cols": 2,
+  "rows": 1,
+  "index": 1,
+  "fragHeight": 1440
+ },
+ {
+  "file": "v1-2p-2-small.jpg",
+  "version": 1,
+  "id": 11692966,
+  "cols": 2,
+  "rows": 1,
+  "index": 1,
+  "fragHeight": 576
+ },
+ {
+  "file": "v1-12p-5-small.jpg",
+  "version": 1,
+  "id": 16758776,
+  "cols": 4,
+  "rows": 3,
+  "index": 4,
+  "fragHeight": 252
+ },
+ {
+  "file": "v1-12p-5.jpg",
+  "version": 1,
+  "id": 16758776,
+  "cols": 4,
+  "rows": 3,
+  "index": 4,
+  "fragHeight": 720
+ },
+ {
+  "file": "v2-2p-1.jpg",
+  "version": 2,
+  "id": 7885154,
+  "cols": 2,
+  "rows": 1,
+  "index": 0,
+  "fragHeight": 1200,
+  "day": 9837,
+  "letter": "10年後も、このメンバーで集まろう"
+ },
+ {
+  "file": "v2-2p-2-small.jpg",
+  "version": 2,
+  "id": 7885154,
+  "cols": 2,
+  "rows": 1,
+  "index": 1,
+  "fragHeight": 480,
+  "day": 9837,
+  "letter": "10年後も、このメンバーで集まろう"
+ }
+]

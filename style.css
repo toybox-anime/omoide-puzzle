@@ -286,3 +286,40 @@ footer p { margin: 0; }
 }
 
 .nb { display: inline-block; }
+
+/* 手紙 */
+.field { margin: 0 0 24px; }
+
+.field-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+.field .hint { margin-bottom: 8px; }
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #949494;
+  border-radius: 8px;
+  font: inherit;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
+
+.letter-result {
+  margin: 0 0 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+#letter-text {
+  margin: 0;
+  font-size: 18px;
+  white-space: pre-wrap;
+}
