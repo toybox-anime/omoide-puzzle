@@ -306,6 +306,7 @@
     g.lineJoin = 'round';
     g.stroke(path);
     g.restore();
+    region.width = region.height = 0;      // iPhone のメモリを早めに返す
     drawStrip(g, W, FH, c.height, info, 3);
     return c;
   }
