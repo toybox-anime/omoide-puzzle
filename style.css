@@ -363,7 +363,7 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
   background: var(--tile);
   background-size: 300% 200%;
   background-position: calc(var(--c) * 50%) calc(var(--r) * 100%);
-  transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.6s;
+  transition: transform 0.25s ease-out;
 }
 
 .demo-tile:nth-child(1) { --tile: #1e5a4c; }
@@ -384,22 +384,38 @@ textarea:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
-  opacity: 0;
-  transition: opacity 0.4s;
+  pointer-events: none;
 }
 
-.demo.is-apart .demo-tile:not(.home) {
-  transform: translate(calc(var(--dx) * 3), calc(var(--dy) * 2)) rotate(var(--rot)) scale(0.72);
+/* 指で動かせる。縦にすべらせたときは、ふつうに画面が動く */
+.demo-tile {
+  touch-action: pan-y;
+  cursor: grab;
+  will-change: transform;
 }
 
-.demo.is-apart .demo-tile:not(.home) span { opacity: 1; }
+.demo-tile.is-dragging {
+  z-index: 2;
+  cursor: grabbing;
+  transition: none;
+}
 
-.demo.is-away .demo-tile:not(.home) { opacity: 0.35; }
+.demo-tile.is-home { cursor: default; }
 
 .demo-caption {
-  min-height: 1.75em;
+  min-height: 3.5em;
   margin-top: 14px;
+}
+
+.demo-title {
+  display: block;
   font-weight: 700;
+}
+
+.demo-hint {
+  display: block;
+  color: var(--sub);
+  font-size: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {
