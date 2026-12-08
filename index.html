@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="思い出パズル">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
 <main>
@@ -79,6 +79,7 @@
     <button type="button" class="back" data-go="top">もどる</button>
     <h1 class="title">何人で分けますか</h1>
     <canvas id="make-preview" class="preview split-preview" role="img" aria-label="選んだ写真を、人数分のピースに分けたところ"></canvas>
+    <p class="hint shot-note" id="shot-note" hidden></p>
     <fieldset class="choices" id="people-choices">
       <legend class="visually-hidden">人数</legend>
     </fieldset>
@@ -143,6 +144,7 @@
     <div class="reunion" id="reunion" hidden>
       <p class="reunion-title" id="reunion-title"></p>
       <p class="reunion-sub" id="reunion-sub"></p>
+      <p class="reunion-sub" id="reunion-shot" hidden></p>
     </div>
     <div class="photo-flip" id="photo-flip">
       <canvas id="assemble-canvas" class="result" hidden></canvas>
@@ -194,9 +196,9 @@
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js?v=13"></script>
+<script src="puzzle-code.js?v=14"></script>
 <script src="board.js?v=3"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>
