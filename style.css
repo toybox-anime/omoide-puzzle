@@ -405,6 +405,17 @@ textarea:focus,
 
 .reunion-sub { margin: 0; color: var(--sub); }
 #reunion-shot { margin-top: 4px; }
+
+/* 手紙の書き出しの例 */
+.starters { margin: 8px 0 0; font-size: 14px; line-height: 2; }
+.starters-label { color: var(--sub); margin-right: 12px; }
+.starters .text-button { margin-right: 16px; font-size: 14px; }
+
+/* 送るときのひとこと */
+.send-words { margin: 20px 0 24px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.send-words-label { margin: 0 0 6px; font-size: 14px; color: var(--sub); }
+.send-words-text { margin: 0 0 10px; white-space: pre-wrap; }
+.send-words-done { margin-left: 12px; }
 .shot-note { margin: -4px 0 20px; }
 
 /* はじめの画面にもどる */

@@ -112,6 +112,48 @@
     });
   });
 
+  /* ---------- 送るときのひとこと ----------
+     ピースといっしょに送れる文。コピーして LINE などに貼る
+     （画像と文をいっしょに共有すると、アプリによってどちらかが落ちることがあるので、分けておく） */
+  function sendWordsText() {
+    var m = state.made;
+    var lines = ['思い出パズルのピースです。あなたの分の1枚なので、写真に保存して大事に持っていてください。'];
+    if (m && m.meetIn) {
+      var d = PC.dayToDate(m.day + m.meetIn);
+      lines.push('また会う日は ' + d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日。');
+    }
+    lines.push('みんなで集まったら、ここで組み立てます。', 'https://' + PC.SITE + '/');
+    return lines.join('\n');
+  }
+
+  function renderSendWords() {
+    $('send-words-text').textContent = sendWordsText();
+    $('send-words-done').textContent = '';
+  }
+
+  $('send-words-copy').addEventListener('click', function () {
+    var text = sendWordsText();
+    var done = function () { $('send-words-done').textContent = 'コピーしました'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { copyFallback(text) && done(); });
+    } else if (copyFallback(text)) done();
+  });
+
+  // 古いブラウザ向け：見えない入力欄に入れてコピーする
+  function copyFallback(text) {
+    var t = document.createElement('textarea');
+    t.value = text;
+    t.setAttribute('readonly', '');
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.appendChild(t);
+    t.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(t);
+    return ok;
+  }
+
   /* ---------- 写真を撮った日 ----------
      写真の中に入っている「撮った日」（Exif の DateTimeOriginal）を読む。
      入っていない・おかしいときは null（スマホの「ファイルの日付」は今日になりやすいので使わない） */
@@ -294,6 +336,26 @@
   $('letter').addEventListener('input', updateLetterCount);
   updateLetterCount();
 
+  // 手紙の書き出しの例。押すと手紙の頭に入る（2人でも入る長さにしてある）
+  (function buildStarters() {
+    var box = $('starters');
+    ['10年後のみんなへ。', 'あの日のこと、覚えてる？', 'また集まれてうれしい。'].forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'text-button';
+      b.textContent = t;
+      b.addEventListener('click', function () {
+        var area = $('letter');
+        var now = area.value;
+        area.value = now ? t + '\n' + now : t;
+        area.dispatchEvent(new Event('input', { bubbles: true }));   // 文字数の表示も、打ったときと同じように変わる
+        area.focus();
+        area.setSelectionRange(area.value.length, area.value.length);
+      });
+      box.appendChild(b);
+    });
+  })();
+
   // また集まる日：明日から、ピースに入れられるいちばん先の日まで
   function dateValue(d) {
     function two(n) { return (n < 10 ? '0' : '') + n; }
@@ -325,6 +387,7 @@
       renderPieceList(files);
       dealVideo.offer();
       $('made-calendar').hidden = !state.made.meetIn;
+      renderSendWords();
       $('pieces-title').textContent = files.length + '枚のピースができました';
       show('pieces');
     }).catch(function () {
