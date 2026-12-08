@@ -600,3 +600,7 @@ main { overflow-x: hidden; overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .piece-button { transition: none; }
 }
+
+/* 待ち受け用・カレンダー */
+.wall-button { display: block; margin-top: 8px; font-size: 14px; text-align: left; }
+.calendar-button { display: block; margin: 8px 0 16px; text-align: left; }

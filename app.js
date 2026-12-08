@@ -234,6 +234,7 @@
       state.pieceFiles = files;
       renderPieceList(files);
       dealVideo.offer();
+      $('made-calendar').hidden = !state.made.meetIn;
       $('pieces-title').textContent = files.length + '枚のピースができました';
       show('pieces');
     }).catch(function () {
@@ -274,6 +275,7 @@
   function renderPieceList(files) {
     var list = $('piece-list');
     list.innerHTML = '';
+    var walls = [];
     files.forEach(function (file, i) {
       var li = document.createElement('li');
       li.style.setProperty('--i', i);   // 1枚ずつ、配るように順番に出す
@@ -286,13 +288,138 @@
       btn.textContent = '保存・送る';
       btn.setAttribute('aria-label', (i + 1) + '枚目を保存・送る');
       btn.addEventListener('click', function () { saveFiles([file]); });
+      // 待ち受け用：あとで作っておき、できたら出す
+      var wall = document.createElement('button');
+      wall.type = 'button';
+      wall.className = 'text-button wall-button';
+      wall.textContent = '待ち受け用を保存';
+      wall.setAttribute('aria-label', (i + 1) + '枚目の待ち受け用を保存');
+      wall.hidden = true;
       li.appendChild(img);
       li.appendChild(btn);
+      li.appendChild(wall);
       list.appendChild(li);
+      walls.push({ file: file, button: wall });
+    });
+    var run = ++wallRun;
+    // 1枚ずつ順番に作る（スマホのメモリを使いすぎないように）
+    walls.reduce(function (p, w) {
+      return p.then(function () {
+        if (run !== wallRun) return;
+        return wallpaperFile(w.file).then(function (wf) {
+          if (run !== wallRun || !wf) return;
+          w.button.hidden = false;
+          w.button.addEventListener('click', function () { saveFiles([wf]); });
+        });
+      });
+    }, Promise.resolve()).catch(function () { /* 待ち受け用が作れなくても、ピースは使える */ });
+  }
+
+  var wallRun = 0;
+
+  /* ---------- 待ち受け用 ----------
+   * 紙の色の真ん中に自分のピースを1枚。上は時計、下はボタンが重なるので、少し下の真ん中に置く */
+  var WALL_W = 1170, WALL_H = 2532;
+
+  function wallpaperFile(pieceFile) {
+    return loadImage(pieceFile).then(function (img) {
+      var info = PC.readPiece(img);
+      if (!info) return null;
+      var c = buildWallpaper(img, info);
+      return toBlob(c, 'image/jpeg', 0.9).then(function (blob) {
+        c.width = c.height = 0;
+        var name = pieceFile.name.replace(/\.jpg$/, '') + '-wallpaper.jpg';
+        return new File([blob], name, { type: 'image/jpeg' });
+      });
     });
   }
 
+  function buildWallpaper(img, info) {
+    var c = document.createElement('canvas');
+    c.width = WALL_W;
+    c.height = WALL_H;
+    var g = c.getContext('2d');
+    g.fillStyle = '#f5f0e6';
+    g.fillRect(0, 0, WALL_W, WALL_H);
+    var W = img.naturalWidth, fh = info.fragHeight;
+    var jig = info.version === 3;
+    var geo = jig ? PC.jigsawGeometry(W, fh) : { M: 0, cw: W, ch: fh };
+    var boxW = geo.cw + 2 * geo.M, boxH = geo.ch + 2 * geo.M;
+    var k = Math.min(WALL_W * 0.7 / boxW, WALL_H * 0.4 / boxH);
+    var x = (WALL_W - boxW * k) / 2, y = WALL_H * 0.52 - boxH * k / 2;
+    g.save();
+    g.translate(x, y);
+    g.scale(k, k);
+    var path;
+    if (jig) path = PC.jigsawPath(info, geo.cw, geo.ch, geo.M);
+    else { path = new Path2D(); path.rect(0, 0, W, fh); }
+    g.clip(path);
+    g.drawImage(img, 0, 0, W, fh, 0, 0, boxW, boxH);
+    g.restore();
+
+    // 文字は、ピースの左にそろえる
+    var tx = x + geo.M * k, ty = y + boxH * k + 56;
+    var total = info.cols * info.rows;
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    g.fillStyle = '#1a1a1a';
+    g.font = 'bold 72px ' + FONT;
+    g.fillText((info.index + 1) + ' / ' + total, tx, ty);
+    g.fillStyle = '#595959';
+    g.font = '42px ' + FONT;
+    var line = '';
+    if (info.meetIn) line = 'また会う日 ' + PC.dateLabel(PC.dayToDate(info.day + info.meetIn));
+    else if (info.day !== undefined) line = PC.dateLabel(PC.dayToDate(info.day)) + ' に' + total + '人で分けました';
+    if (line) g.fillText(line, tx, ty + 104);
+    g.fillStyle = '#767676';
+    g.font = '34px ' + FONT;
+    g.fillText('思い出パズル', tx, ty + (line ? 170 : 104));
+    return c;
+  }
+
+  /* ---------- カレンダーに入れる ----------
+   * 一日じゅうの予定と、前の日の朝9時のお知らせ */
+  function calendarFile(id, meetDay) {
+    function ymd(d) {
+      function two(n) { return (n < 10 ? '0' : '') + n; }
+      return d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate());
+    }
+    var start = PC.dayToDate(meetDay), end = PC.dayToDate(meetDay + 1);
+    var now = new Date();
+    var stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    var text = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//omoide-puzzle//JA', 'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:omoide-' + PC.idLabel(id) + '-' + ymd(start) + '@toybox-anime.github.io',
+      'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + ymd(start),
+      'DTEND;VALUE=DATE:' + ymd(end),
+      'SUMMARY:思い出パズルを持って集まる日',
+      'DESCRIPTION:No. ' + PC.idLabel(id) + ' のピースを持ちよって組み立てる日 https://' + PC.SITE + '/',
+      'BEGIN:VALARM', 'TRIGGER:-PT15H', 'ACTION:DISPLAY', 'DESCRIPTION:明日は、思い出パズルを持って集まる日です',
+      'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR', ''
+    ].join('\r\n');
+    return new File([text], 'omoide-puzzle-' + PC.idLabel(id) + '.ics', { type: 'text/calendar' });
+  }
+
+  // カレンダーの予定は、共有の画面ではなく、そのまま開く（スマホがカレンダーに入れるか聞いてくる）
+  function openCalendar(file) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+  }
+
   $('save-all').addEventListener('click', function () { saveFiles(state.pieceFiles); });
+
+  $('made-calendar').addEventListener('click', function () {
+    var m = state.made;
+    if (m && m.meetIn) openCalendar(calendarFile(m.id, m.day + m.meetIn));
+  });
 
   /* ---------- 組み立てる ---------- */
 
@@ -363,10 +490,40 @@
     startHand();
   }
 
+  $('assemble-calendar').addEventListener('click', function () {
+    var a = state.assemble;
+    if (a && a.meetDay !== null) openCalendar(calendarFile(a.id, a.meetDay));
+  });
+
+  // 自分のピースを1枚だけ読みこんだときは、待ち受け用に保存できる
+  var wallFile = null;
+  function offerWallpaper(a, have, total, run) {
+    var btn = $('wallpaper-save');
+    btn.hidden = true;
+    wallFile = null;
+    if (have !== 1 || total < 2) return;
+    var i = Object.keys(a.pieces)[0];
+    var p = a.pieces[i];
+    var info = PC.readPiece(p.img);
+    if (!info) return;
+    var c = buildWallpaper(p.img, info);
+    toBlob(c, 'image/jpeg', 0.9).then(function (blob) {
+      c.width = c.height = 0;
+      if (run !== a.run) return;
+      wallFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '-' + (Number(i) + 1) + '-wallpaper.jpg', { type: 'image/jpeg' });
+      btn.hidden = false;
+    }).catch(function () { /* 作れなければ出さない */ });
+  }
+
+  $('wallpaper-save').addEventListener('click', function () {
+    if (wallFile) saveFiles([wallFile]);
+  });
+
   // 約束の日まで、あと何日
   function renderMeet() {
     var a = state.assemble;
     var box = $('meet-note');
+    $('assemble-calendar').hidden = true;
     if (!a || a.meetDay === null) { box.hidden = true; return; }
     var meet = PC.dayToDate(a.meetDay);
     var label = meet.getFullYear() + '年' + (meet.getMonth() + 1) + '月' + meet.getDate() + '日';
@@ -382,6 +539,7 @@
       d.className = 'meet-date';
       d.textContent = label;
       box.appendChild(d);
+      $('assemble-calendar').hidden = false;
     } else if (left === 0) {
       box.textContent = '今日は、約束の日（' + label + '）です。';
     } else {
@@ -412,6 +570,7 @@
     $('assemble-canvas').hidden = true;
     $('save-result').hidden = true;
     $('reunion').hidden = true;
+    $('wallpaper-save').hidden = true;
     $('letter-result').hidden = true;
     $('assemble-reset').hidden = false;
     $('auto-place').hidden = false;
@@ -660,6 +819,7 @@
         ? ''
         : total + '枚のうち' + have + '枚がそろいました。ほかのピースは、あとから足せます。';
       $('assemble-status').textContent = msg + notesText(a);
+      offerWallpaper(a, have, total, run);
 
       var r = reunionText(a, have, total);
       if (r) {
@@ -707,6 +867,8 @@
     resetVideo();
     state.assemble = null;
     $('meet-note').hidden = true;
+    $('assemble-calendar').hidden = true;
+    $('wallpaper-save').hidden = true;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
     $('letter-result').hidden = true;
