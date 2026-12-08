@@ -95,15 +95,105 @@
     var file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    state.shotDate = null;
+    var shot = readShotDate(file);
     loadImage(file).then(function (img) {
       state.photo = img;
       state.previewId = newId();
       show('make');
       drawSplit(true);
+      return shot.then(function (d) {
+        if (state.photo !== img) return;
+        state.shotDate = d;
+        renderShotNote();
+      });
     }).catch(function () {
       alert('この写真は読みこめませんでした。別の写真を選んでください。');
     });
   });
+
+  /* ---------- 写真を撮った日 ----------
+     写真の中に入っている「撮った日」（Exif の DateTimeOriginal）を読む。
+     入っていない・おかしいときは null（スマホの「ファイルの日付」は今日になりやすいので使わない） */
+  function readShotDate(file) {
+    if (!file || !file.slice || !window.DataView) return Promise.resolve(null);
+    var blob = file.slice(0, 256 * 1024);
+    var read = blob.arrayBuffer ? blob.arrayBuffer() : new Promise(function (ok, ng) {
+      var r = new FileReader();
+      r.onload = function () { ok(r.result); };
+      r.onerror = ng;
+      r.readAsArrayBuffer(blob);
+    });
+    return read.then(function (buf) { return exifDate(new DataView(buf)); }).catch(function () { return null; });
+  }
+
+  function exifDate(v) {
+    if (v.byteLength < 4 || v.getUint16(0) !== 0xffd8) return null;
+    var off = 2;
+    while (off + 4 <= v.byteLength) {
+      var marker = v.getUint16(off);
+      if ((marker & 0xff00) !== 0xff00 || marker === 0xffda) return null;
+      var len = v.getUint16(off + 2);
+      if (marker === 0xffe1 && off + 10 <= v.byteLength &&
+          v.getUint32(off + 4) === 0x45786966 && v.getUint16(off + 8) === 0) {
+        return tiffDate(v, off + 10, Math.min(v.byteLength, off + 2 + len));
+      }
+      off += 2 + len;
+    }
+    return null;
+  }
+
+  function tiffDate(v, t, end) {
+    var little = v.getUint16(t) === 0x4949;
+    function u16(p) { return v.getUint16(p, little); }
+    function u32(p) { return v.getUint32(p, little); }
+    function find(ifd, tag) {
+      if (ifd + 2 > end) return null;
+      var n = u16(ifd);
+      for (var i = 0; i < n; i++) {
+        var e = ifd + 2 + i * 12;
+        if (e + 12 > end) return null;
+        if (u16(e) === tag) return e;
+      }
+      return null;
+    }
+    var ifd0 = t + u32(t + 4);
+    var ptr = find(ifd0, 0x8769);              // Exif の中身の場所
+    if (!ptr) return null;
+    var exif = t + u32(ptr + 8);
+    var e = find(exif, 0x9003) || find(exif, 0x9004);   // 撮った日時 → なければデジタル化した日時
+    if (!e || u16(e + 2) !== 2 || u32(e + 4) < 10) return null;
+    var p = t + u32(e + 8);
+    if (p + 10 > end) return null;
+    var s = '';
+    for (var k = 0; k < 10; k++) s += String.fromCharCode(v.getUint8(p + k));
+    var m = /^(\d{4}):(\d{2}):(\d{2})$/.exec(s);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (y < 1900 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    var date = new Date(y, mo - 1, d);
+    if (date.getMonth() !== mo - 1 || date > new Date()) return null;
+    return date;
+  }
+
+  function shotLabel(date) {
+    return date.getFullYear() + '年' + (date.getMonth() + 1) + '月';
+  }
+
+  // 作る画面：撮った日が分かったら、そろったときに出ることを先に見せる（カメラの時計がずれていても気づける）
+  function renderShotNote() {
+    var box = $('shot-note');
+    var d = state.shotDate;
+    if (!d || PC.dayNumber(new Date()) - PC.dayNumber(d) < 1) { box.hidden = true; return; }
+    box.textContent = '';
+    ['この写真は', shotLabel(d) + 'に', '撮られています。', 'ピースに入れておき、', 'そろったときに出します。'].forEach(function (t) {
+      var sp = document.createElement('span');
+      sp.className = 'nb';
+      sp.textContent = t;
+      box.appendChild(sp);
+    });
+    box.hidden = false;
+  }
 
   document.addEventListener('click', function (e) {
     var go = e.target.closest('[data-go]');
@@ -256,6 +346,8 @@
     var day = PC.dayNumber(new Date());
     var label = PC.idLabel(id);
     var split = PC.splitLetter(letter || '', total);
+    var shotAgo = state.shotDate ? day - PC.dayNumber(state.shotDate) : 0;
+    var chunks = PC.addShot(split.chunks, split.length, total, shotAgo);
     // 配る動画のために、作ったパズルを覚えておく
     state.made = { img: img, id: id, cols: grid.cols, rows: grid.rows, day: day, meetIn: meetIn || 0 };
     var jobs = [];
@@ -264,7 +356,7 @@
       var c = i % grid.cols, r = Math.floor(i / grid.cols);
       var piece = PC.drawJigsawPiece(img, c * sw, r * sh, sw, sh, cellW, {
         id: id, cols: grid.cols, rows: grid.rows, index: i, day: day,
-        letterLength: split.length, letterChunk: split.chunks[i], meetIn: meetIn || 0
+        letterLength: split.length, letterChunk: chunks[i], meetIn: meetIn || 0
       });
       return toBlob(piece, 'image/jpeg', 0.92).then(function (blob) {
         return new File([blob], 'omoide-puzzle-' + label + '-' + (i + 1) + 'of' + total + '.jpg', { type: 'image/jpeg' });
@@ -474,6 +566,7 @@
         pieces: {},
         day: null,
         meetDay: null,    // また集まる日（作った日からの日数で入っている）
+        shotDay: null,    // 写真を撮った日（最後のピースに入っている）
         letterLength: 0,
         letterChunks: {},
         shown: {},
@@ -496,6 +589,8 @@
         a.letterLength = r.info.letterLength;
         a.letterChunks[r.info.index] = r.info.letterChunk;
         if (r.info.meetIn) a.meetDay = r.info.day + r.info.meetIn;
+        var shot = PC.readShot(r.info);
+        if (shot) a.shotDay = r.info.day - shot;
       }
     });
     resetVideo();
@@ -888,7 +983,8 @@
     g.textBaseline = 'middle';
     g.fillStyle = '#595959';
     g.font = Math.round(lab * 0.42) + 'px ' + FONT;
-    var thenLabel = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　あのとき' : 'あのとき';
+    var thenLabel = a.shotDay !== null ? shotLabel(PC.dayToDate(a.shotDay)) + 'に撮った写真'
+      : a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　あのとき' : 'あのとき';
     g.fillText(thenLabel, f, f + ph + lab / 2);
     var total = a.cols * a.rows;
     var r = reunionText(a, total, total);
@@ -1013,6 +1109,10 @@
       if (r) {
         setPhrases($('reunion-title'), r.title.replace(/(そろいました)/, '\n$1'));
         setPhrases($('reunion-sub'), r.sub.replace(/(\d+日に)/, '$1\n'));
+        // 写真を撮った日が入っていたら、その年月も
+        var shotEl = $('reunion-shot');
+        shotEl.hidden = a.shotDay === null;
+        if (a.shotDay !== null) setPhrases(shotEl, shotLabel(PC.dayToDate(a.shotDay)) + 'に\n撮った写真です。');
         $('reunion').hidden = false;
       }
       renderLetter(have, total);

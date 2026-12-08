@@ -404,6 +404,8 @@ textarea:focus,
 }
 
 .reunion-sub { margin: 0; color: var(--sub); }
+#reunion-shot { margin-top: 4px; }
+.shot-note { margin: -4px 0 20px; }
 
 /* はじめの画面にもどる */
 .button.home {

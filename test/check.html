@@ -57,7 +57,8 @@ function checkShape(img, info, file) {
     var r = PuzzleCode.readPiece(img);
     var ok = r && r.version === (m.version || 1) && r.id === m.id && r.index === m.index &&
       r.cols === m.cols && r.rows === m.rows && r.fragHeight === m.fragHeight &&
-      (r.meetIn || 0) === (m.meetIn || 0);   // また会う日（決めていないピースは 0）
+      (r.meetIn || 0) === (m.meetIn || 0) &&   // また会う日（決めていないピースは 0）
+      PuzzleCode.readShot(r) === (m.shot || 0);  // 写真を撮った日（入っていないピースは 0）
     out.push((ok ? 'OK  ' : 'NG  ') + m.file + (ok ? '' : '  ' + JSON.stringify(r)));
     if (ok && r.version === 3) out.push(checkShape(img, r, m.file));
   }

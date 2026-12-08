@@ -107,5 +107,25 @@
   "index": 0,
   "day": 9838,
   "meetIn": 1000
+ },
+ {
+  "file": "v3-4p-shot-4.jpg",
+  "version": 3,
+  "id": 14280364,
+  "index": 3,
+  "cols": 2,
+  "rows": 2,
+  "fragHeight": 767,
+  "shot": 2675
+ },
+ {
+  "file": "v3-4p-shot-4-small.jpg",
+  "version": 3,
+  "id": 14280364,
+  "index": 3,
+  "cols": 2,
+  "rows": 2,
+  "fragHeight": 384,
+  "shot": 2675
  }
 ]

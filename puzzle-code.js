@@ -150,6 +150,36 @@
     return String.fromCharCode.apply(null, units);
   }
 
+  /* ---------- 写真を撮った日 ----------
+   * 288マスに空きはないので、最後のピースの手紙のかけらの、いちばん後ろ（12個目）に入れる。
+   * 手紙は 1文字目から順に配るので、ここは手紙が「12×枚数」文字ちょうどのときしか使わない。
+   * 入れるのは「作った日の何日前に撮ったか」（1〜65535。0 は入っていない）。
+   * 手紙の長さは変えないので、前のピースや、撮った日が分からないピースは前と同じ並びになる
+   */
+  var SHOT_MAX = 65535;
+  function shotSlotFree(letterLength, pieces) {
+    return letterLength <= V2_UNITS * pieces - 1;
+  }
+
+  // 最後のピースのかけらに、撮った日を足す（手紙がいっぱいなら足さない）
+  function addShot(chunks, letterLength, pieces, shotAgo) {
+    if (!(shotAgo >= 1 && shotAgo <= SHOT_MAX) || !shotSlotFree(letterLength, pieces)) return chunks;
+    var last = (chunks[pieces - 1] || []).slice();
+    while (last.length < V2_UNITS - 1) last.push(0);
+    last[V2_UNITS - 1] = shotAgo;
+    var out = chunks.slice();
+    out[pieces - 1] = last;
+    return out;
+  }
+
+  // 読んだピースが最後のピースなら、撮った日（作った日の何日前か）を返す。なければ 0
+  function readShot(info) {
+    if (!info || !info.letterChunk) return 0;
+    var pieces = info.cols * info.rows;
+    if (info.index !== pieces - 1 || !shotSlotFree(info.letterLength, pieces)) return 0;
+    return info.letterChunk[V2_UNITS - 1] || 0;
+  }
+
   /* ---------- 日付 ---------- */
 
   function dayNumber(date) {
@@ -416,6 +446,8 @@
     idLabel: idLabel,
     letterCapacity: letterCapacity,
     MEET_MAX: MEET_MAX,
+    addShot: addShot,
+    readShot: readShot,
     splitLetter: splitLetter,
     joinLetter: joinLetter,
     dayNumber: dayNumber,
