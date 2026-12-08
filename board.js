@@ -22,8 +22,12 @@
     var paths = {};
     var drag = null;
     var done = false;
+    var dead = false;        // destroy したあと
     var s = 1, W = 0, boardW = 0, boardH = 0, trayTop = 0, H = 0;
     var queued = false;
+    var popAt = {};          // はまった時刻（少し沈んで戻る動きに使う）
+    var POP = 220;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var lastFull = 0;
 
     Object.keys(opts.placed || {}).forEach(function (k) { placed[k] = true; });
@@ -113,6 +117,7 @@
 
     function draw() {
       queued = false;
+      if (dead) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, W, H);
       if (done && opts.drawFinal) { opts.drawFinal(g, boardW, boardH); return; }
@@ -121,10 +126,17 @@
       g.strokeStyle = color('--line', '#d9d9d9');
       g.lineWidth = 1;
       g.strokeRect(0.5, 0.5, boardW - 1, boardH - 1);
+      var now = performance.now(), moving = false;
       Object.keys(placed).forEach(function (k) {
         var t = target(Number(k));
-        put(Number(k), t.x, t.y, 1);
+        // はまった瞬間：少し縮んで（押しこまれて）、元の大きさに戻る
+        var p = popAt[k] ? (now - popAt[k]) / POP : 1;
+        var sc = 1;
+        if (p < 1) { sc = 1 - 0.05 * Math.sin(p * Math.PI); moving = true; }
+        else delete popAt[k];
+        put(Number(k), t.x, t.y, sc);
       });
+      if (moving) redraw();
       loose.forEach(function (p) { put(p.i, p.x, p.y, scaleOf(p)); });
     }
 
@@ -236,12 +248,20 @@
       if (e.type === 'pointerup' && near) {
         loose.splice(loose.indexOf(p), 1);
         placed[p.i] = true;
+        if (!reduce) popAt[p.i] = performance.now();
+        // 手に「カチッ」と伝える（震えるスマホだけ。iPhone は震えない）
+        if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) { /* 使えない */ } }
         if (opts.onPlace) opts.onPlace(p.i);
         if (!loose.length) {
-          done = true;
-          layout();
+          // 最後の1枚が「カチッ」とはまるのを見せてから、そろった画面にする
           redraw();
-          if (opts.onDone) opts.onDone();
+          setTimeout(function () {
+            if (dead) return;     // そのあいだに、やり直した
+            done = true;
+            layout();
+            redraw();
+            if (opts.onDone) opts.onDone();
+          }, reduce ? 0 : POP + 60);
           return;
         }
       }
@@ -284,6 +304,7 @@
       },
       isDone: function () { return done; },
       destroy: function () {
+        dead = true;
         canvas.removeEventListener('pointerdown', down);
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);
