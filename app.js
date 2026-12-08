@@ -570,6 +570,7 @@
     $('assemble-canvas').hidden = true;
     $('save-result').hidden = true;
     $('reunion').hidden = true;
+    $('assemble-canvas').classList.remove('developing');
     $('wallpaper-save').hidden = true;
     $('letter-result').hidden = true;
     $('assemble-reset').hidden = false;
@@ -821,6 +822,9 @@
       $('assemble-status').textContent = msg + notesText(a);
       offerWallpaper(a, have, total, run);
 
+      // 全部そろった瞬間：インスタント写真が現像されるように、うすい色から本当の色へ
+      if (have === total && !a.developed) { a.developed = true; develop($('assemble-canvas')); }
+
       var r = reunionText(a, have, total);
       if (r) {
         $('reunion-title').textContent = r.title;
@@ -840,6 +844,12 @@
 
     $('assemble-status').textContent = fresh.length ? 'ピースをはめています…' : '';
     requestAnimationFrame(frame);
+  }
+
+  function develop(el) {
+    el.classList.remove('developing');
+    void el.offsetWidth;            // もう一度はじめから動かす
+    el.classList.add('developing');
   }
 
   function renderLetter(have, total) {
@@ -1252,6 +1262,7 @@
     var started = Date.now();
     if (soloBoard) soloBoard.destroy();
     state.solo = { n: n, img: img, id: id, M: M, time: null };
+    $('solo-board').classList.remove('developing');
     soloVideo.reset();
     $('solo-title').textContent = 'ピースを指で動かして、はめてください';
     $('solo-status').textContent = '';
@@ -1272,6 +1283,7 @@
         $('solo-title').textContent = 'そろいました';
         $('solo-status').textContent = n * n + '枚のピースを、' + time + 'で組み上げました。';
         state.solo.time = time;
+        develop($('solo-board'));
         soloVideo.offer();
       },
       drawFinal: function (g, w, h) { g.drawImage(img, 0, 0, w, h); }
