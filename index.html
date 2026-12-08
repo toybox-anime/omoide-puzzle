@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="思い出パズル">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <main>
@@ -144,7 +144,14 @@
       <p class="reunion-title" id="reunion-title"></p>
       <p class="reunion-sub" id="reunion-sub"></p>
     </div>
-    <canvas id="assemble-canvas" class="result" hidden></canvas>
+    <div class="photo-flip" id="photo-flip">
+      <canvas id="assemble-canvas" class="result" hidden></canvas>
+      <div class="photo-back" id="photo-back" aria-hidden="true" hidden>
+        <p class="photo-back-heading" id="photo-back-heading">ピースを作った日の手紙</p>
+        <p class="photo-back-text" id="photo-back-text"></p>
+      </div>
+    </div>
+    <button type="button" class="text-button" id="flip-button" hidden>写真の裏を見る</button>
     <button type="button" class="button" id="wallpaper-save" hidden>このピースを、待ち受け用に保存する</button>
     <div class="letter-result" id="letter-result" hidden>
       <h2 id="letter-heading"></h2>
@@ -179,7 +186,7 @@
 </footer>
 <script src="puzzle-code.js?v=13"></script>
 <script src="board.js?v=3"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>
