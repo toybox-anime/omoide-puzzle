@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121c19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="style.css?v=23">
+<link rel="stylesheet" href="style.css?v=24">
 </head>
 <body>
 <main>
@@ -107,6 +107,10 @@
     <p class="hint">iPhone では、出てきた画面で「画像を保存」を選ぶと写真に入ります。LINE で送るときは「オリジナル画質」がおすすめです。</p>
     <ul class="piece-list" id="piece-list"></ul>
     <button type="button" class="button" id="save-all">全部まとめて保存する</button>
+    <button type="button" class="button" id="deal-video-make" hidden>配る動画を作る</button>
+    <p class="status video-status" id="deal-video-status" role="status"></p>
+    <canvas id="deal-video-canvas" class="video-canvas" role="img" aria-label="写真が割れて配られていく動画を作っているところ" hidden></canvas>
+    <button type="button" class="button" id="deal-video-save" hidden>動画を保存・送る</button>
     <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
 
@@ -133,10 +137,10 @@
       <p id="letter-text"></p>
     </div>
     <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
-    <button type="button" class="button" id="make-video" hidden>組み上がる動画を作る</button>
-    <p class="status" id="video-status" role="status"></p>
-    <canvas id="video-canvas" class="video-canvas" role="img" aria-label="ピースがはまっていく動画を作っているところ" hidden></canvas>
-    <button type="button" class="button" id="save-video" hidden>動画を保存・送る</button>
+    <button type="button" class="button" id="assemble-video-make" hidden>組み上がる動画を作る</button>
+    <p class="status video-status" id="assemble-video-status" role="status"></p>
+    <canvas id="assemble-video-canvas" class="video-canvas" role="img" aria-label="ピースがはまっていく動画を作っているところ" hidden></canvas>
+    <button type="button" class="button" id="assemble-video-save" hidden>動画を保存・送る</button>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
     <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
@@ -147,6 +151,10 @@
     <h1 class="title" id="solo-title">ピースを指で動かして、はめてください</h1>
     <canvas class="hand-board" id="solo-board" role="img" aria-label="ジグソーパズルの盤。下のピースを指で動かして、上の盤にはめます"></canvas>
     <p class="status" id="solo-status" role="status"></p>
+    <button type="button" class="button" id="solo-video-make" hidden>組み上がる動画を作る</button>
+    <p class="status video-status" id="solo-video-status" role="status"></p>
+    <canvas id="solo-video-canvas" class="video-canvas" role="img" aria-label="ピースがはまっていく動画を作っているところ" hidden></canvas>
+    <button type="button" class="button" id="solo-video-save" hidden>動画を保存・送る</button>
     <button type="button" class="button" id="solo-shuffle">まぜ直す</button>
     <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
@@ -157,7 +165,7 @@
 </footer>
 <script src="puzzle-code.js?v=13"></script>
 <script src="board.js?v=1"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>

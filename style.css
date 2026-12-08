@@ -292,7 +292,7 @@ p { margin: 0 0 16px; }
   border: 1px solid var(--line);
 }
 
-#video-status:empty { display: none; }
+.video-status:empty { display: none; }
 
 footer {
   max-width: 560px;

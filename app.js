@@ -233,6 +233,7 @@
     makePieces(state.photo, state.people, $('letter').value.trim(), meetInDays()).then(function (files) {
       state.pieceFiles = files;
       renderPieceList(files);
+      dealVideo.offer();
       $('pieces-title').textContent = files.length + '枚のピースができました';
       show('pieces');
     }).catch(function () {
@@ -254,6 +255,8 @@
     var day = PC.dayNumber(new Date());
     var label = PC.idLabel(id);
     var split = PC.splitLetter(letter || '', total);
+    // 配る動画のために、作ったパズルを覚えておく
+    state.made = { img: img, id: id, cols: grid.cols, rows: grid.rows, day: day, meetIn: meetIn || 0 };
     var jobs = [];
     for (var i = 0; i < total; i++) jobs.push(i);
     return Promise.all(jobs.map(function (i) {
@@ -577,25 +580,32 @@
     g.translate(f, f);
     drawComposite(g, a, cw, ch, function () { return 1; });
     g.restore();
-    var x = f;                                   // 文字の左は写真の左にそろえる
-    var y = f + h + Math.round(band * 0.18);     // 写真のすぐ下から
     var r = reunionText(a, have, total);
+    var dates = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + ' → ' + PC.dateLabel(new Date()) + '　' : '';
+    drawBand(g, f, f + h, c.width - f * 2, band,
+      r ? r.title : total + '枚のうち' + have + '枚がそろいました',
+      dates + '思い出パズル　' + PC.SITE);
+    return c;
+  }
+
+  // 白いフチの下の帯に、ひとことと小さな1行を書く。文字の左は写真の左にそろえる
+  function drawBand(g, x, top, room, band, title, line) {
+    var y = top + Math.round(band * 0.18);     // 写真のすぐ下から
     g.textAlign = 'left';
     g.textBaseline = 'top';
     g.fillStyle = '#1a1a1a';
-    g.font = 'bold ' + Math.round(band * 0.24) + 'px ' + FONT;
-    g.fillText(r ? r.title : total + '枚のうち' + have + '枚がそろいました', x, y);
+    var big = Math.round(band * 0.24);
+    g.font = 'bold ' + big + 'px ' + FONT;
+    var bw = g.measureText(title).width;
+    if (bw > room) g.font = 'bold ' + Math.floor(big * room / bw) + 'px ' + FONT;
+    g.fillText(title, x, y);
     g.fillStyle = '#595959';
-    var dates = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + ' → ' + PC.dateLabel(new Date()) + '　' : '';
-    var line = dates + '思い出パズル　' + PC.SITE;
     // 横に入りきらないときは、文字を小さくする（アドレスが切れないように）
     var size = Math.round(band * 0.15);
     g.font = size + 'px ' + FONT;
-    var room = c.width - x * 2;
     var tw = g.measureText(line).width;
     if (tw > room) g.font = Math.floor(size * room / tw) + 'px ' + FONT;
     g.fillText(line, x, y + band * 0.36);
-    return c;
   }
 
   function renderAssembled() {
@@ -664,7 +674,7 @@
         state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
         $('save-result').hidden = false;
         // そろったら、組み上がっていく動画も作れる（作れるスマホだけ）
-        if (have === total && videoType()) $('make-video').hidden = false;
+        if (have === total) assembleVideo.offer();
       }).catch(function () { /* 保存用の画像が作れないときは、ボタンを出さない */ });
     }
 
@@ -721,119 +731,86 @@
     return null;
   }
 
-  var videoJob = null;
+  // 動画のボタン・文字・録画中の絵を、画面ごとにまとめて扱う。
+  // scene() は {draw(g, ms), end, name} を返す（作れないときは null）
+  function videoControl(prefix, scene) {
+    var job = null, file = null;
+    var makeBtn = $(prefix + '-make'), status = $(prefix + '-status');
+    var canvas = $(prefix + '-canvas'), saveBtn = $(prefix + '-save');
 
-  function resetVideo() {
-    if (videoJob) videoJob.cancel();
-    videoJob = null;
-    state.videoFile = null;
-    $('make-video').hidden = true;
-    $('make-video').disabled = false;
-    $('save-video').hidden = true;
-    $('video-canvas').hidden = true;
-    $('video-status').textContent = '';
+    function reset() {
+      if (job) job.cancel();
+      job = null;
+      file = null;
+      makeBtn.hidden = true;
+      makeBtn.disabled = false;
+      saveBtn.hidden = true;
+      canvas.hidden = true;
+      status.textContent = '';
+    }
+
+    makeBtn.addEventListener('click', function () {
+      var type = videoType();
+      var sc = type && !job ? scene() : null;
+      if (!sc) return;
+      makeBtn.disabled = true;
+      status.textContent = '動画を作っています。数秒かかります…';
+      job = recordVideo(canvas, sc, type, function (f) {
+        job = null;
+        canvas.hidden = true;
+        if (sc.cleanup) sc.cleanup();
+        if (!f) {
+          makeBtn.disabled = false;
+          status.textContent = '動画を作れませんでした。もう一度ためしてください。';
+          return;
+        }
+        file = f;
+        makeBtn.hidden = true;
+        status.textContent = '動画ができました。';
+        saveBtn.hidden = false;
+      });
+    });
+
+    saveBtn.addEventListener('click', function () {
+      if (file) saveFiles([file]);
+    });
+
+    return {
+      reset: reset,
+      // 作れるスマホだけ、ボタンを出す
+      offer: function () { reset(); if (videoType()) makeBtn.hidden = false; },
+      file: function () { return file; }
+    };
   }
 
-  $('make-video').addEventListener('click', function () {
-    var a = state.assemble;
-    var type = videoType();
-    if (!a || !type || videoJob) return;
-    this.disabled = true;
-    $('video-status').textContent = '動画を作っています。数秒かかります…';
-    videoJob = recordAssembly(a, type, function (file) {
-      videoJob = null;
-      $('make-video').hidden = true;
-      $('video-canvas').hidden = true;
-      if (!file) {
-        $('make-video').disabled = false;
-        $('video-status').textContent = '動画を作れませんでした。もう一度ためしてください。';
-        return;
-      }
-      state.videoFile = file;
-      $('video-status').textContent = '動画ができました。';
-      $('save-video').hidden = false;
-    });
-  });
+  var VW = 720, VH = 1280;   // 縦長（SNSのショート動画の形）
 
-  $('save-video').addEventListener('click', function () {
-    if (state.videoFile) saveFiles([state.videoFile]);
-  });
-
-  // 縦長（SNSのショート動画の形）で、ピースが1枚ずつはまっていく様子を録画する
-  function recordAssembly(a, type, done) {
-    var VW = 720, VH = 1280, FPS = 30;
-    var total = a.cols * a.rows;
-    // 写真の幅を決める。縦長の写真なら、画面に入るよう小さくする
-    var pw = VW * 0.8;
-    var cw = Math.floor(pw / a.cols), ch = Math.round(cw * a.fragRatio);
-    var card = buildShareImage(a, cw, ch, total, total);
-    var k = Math.min(1, VH * 0.8 / card.height);
-    var cardW = card.width * k, cardH = card.height * k;
-    var cx = (VW - cardW) / 2, cy = (VH - cardH) / 2;
-    var f = Math.round(cw * a.cols * FRAME);
-    var photoH = ch * a.rows;
-
-    var canvas = $('video-canvas');
+  // canvas に sc.draw を描きつづけて録画する。終わったら done(File か null)
+  function recordVideo(canvas, sc, type, done) {
     canvas.width = VW;
     canvas.height = VH;
     canvas.hidden = false;
     var g = canvas.getContext('2d');
-
-    var order = [];
-    for (var i = 0; i < total; i++) order.push(i);
-    for (var j = order.length - 1; j > 0; j--) {
-      var r = Math.floor(Math.random() * (j + 1));
-      var t = order[j]; order[j] = order[r]; order[r] = t;
-    }
-    var START = 500, STEP = Math.max(180, Math.min(400, 3600 / total)), FADE = 450;
-    var placedAt = START + (total - 1) * STEP + FADE;
-    var END = placedAt + 600 + 1600;   // 文字が出て、少し止まる
-
-    function draw(ms) {
-      g.globalAlpha = 1;
-      g.fillStyle = '#f5f0e6';
-      g.fillRect(0, 0, VW, VH);
-      g.save();
-      g.translate(cx, cy);
-      g.scale(k, k);
-      g.fillStyle = '#ffffff';
-      g.fillRect(0, 0, card.width, card.height);
-      g.save();
-      g.translate(f, f);
-      drawComposite(g, a, cw, ch, function (n) {
-        return Math.max(0, Math.min(1, (ms - START - order.indexOf(n) * STEP) / FADE));
-      }, true);
-      g.restore();
-      // 下の帯の文字は、そろってから出す
-      var bandY = f + photoH;
-      g.globalAlpha = Math.max(0, Math.min(1, (ms - placedAt) / 600));
-      g.drawImage(card, 0, bandY, card.width, card.height - bandY, 0, bandY, card.width, card.height - bandY);
-      g.restore();
-      g.globalAlpha = 1;
-    }
-
     var stopped = false, failed = false;
     var chunks = [];
     var stream, rec;
     try {
-      draw(0);
-      stream = canvas.captureStream(FPS);
+      sc.draw(g, 0);
+      stream = canvas.captureStream(30);
       rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5000000 });
     } catch (e) {
-      card.width = card.height = 0;
       done(null);
       return { cancel: function () {} };
     }
     rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = function () {
       stream.getTracks().forEach(function (tr) { tr.stop(); });
-      card.width = card.height = 0;
       if (failed) return;
       var base = type.split(';')[0];
       var blob = new Blob(chunks, { type: base });
       if (!blob.size) { done(null); return; }
       var ext = base === 'video/mp4' ? 'mp4' : 'webm';
-      done(new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.' + ext, { type: base }));
+      done(new File([blob], sc.name + '.' + ext, { type: base }));
     };
     rec.onerror = function () { cancel(); done(null); };
 
@@ -849,6 +826,7 @@
       failed = true;
       document.removeEventListener('visibilitychange', onHide);
       try { rec.stop(); } catch (e) { /* もう止まっている */ }
+      if (sc.cleanup) sc.cleanup();
     }
 
     var start = 0;
@@ -856,8 +834,8 @@
       if (stopped) return;
       if (!start) start = now;
       var ms = now - start;
-      draw(ms);
-      if (ms < END) { requestAnimationFrame(frame); return; }
+      sc.draw(g, ms);
+      if (ms < sc.end) { requestAnimationFrame(frame); return; }
       stopped = true;
       document.removeEventListener('visibilitychange', onHide);
       rec.stop();
@@ -866,6 +844,232 @@
     requestAnimationFrame(frame);
     return { cancel: cancel };
   }
+
+  function shuffledOrder(total) {
+    var order = [];
+    for (var i = 0; i < total; i++) order.push(i);
+    for (var j = order.length - 1; j > 0; j--) {
+      var r = Math.floor(Math.random() * (j + 1));
+      var t = order[j]; order[j] = order[r]; order[r] = t;
+    }
+    return order;
+  }
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  // 白いフチの写真の置き場所（動画の中）。写真が縦長なら小さくする
+  function videoCard(ratio) {
+    var pw = VW * 0.8;
+    var f = Math.round(pw * FRAME), band = Math.round(Math.max(pw * BAND, 140));
+    var k = Math.min(1, VH * 0.8 / (pw * ratio + f + band));
+    pw = Math.round(pw * k); f = Math.round(f * k); band = Math.round(band * k);
+    var ph = Math.round(pw * ratio);
+    var w = pw + f * 2, h = f + ph + band;
+    return { x: Math.round((VW - w) / 2), y: Math.round((VH - h) / 2), w: w, h: h, f: f, pw: pw, ph: ph, band: band };
+  }
+
+  function drawPaper(g, card) {
+    g.globalAlpha = 1;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#f5f0e6';
+    g.fillRect(0, 0, VW, VH);
+    g.fillStyle = '#ffffff';
+    g.fillRect(card.x, card.y, card.w, card.h);
+  }
+
+  // 写真を、ジグソーの形のピースの絵に切っておく（動画の大きさで）
+  function cutSprites(img, cols, rows, id, pw, ph, mOf) {
+    var cw = pw / cols, ch = ph / rows, M = mOf(cw, ch);
+    var small = document.createElement('canvas');
+    small.width = pw; small.height = ph;
+    small.getContext('2d').drawImage(img, 0, 0, pw, ph);
+    var sprites = [], paths = [];
+    for (var i = 0; i < cols * rows; i++) {
+      var c = i % cols, r = Math.floor(i / cols);
+      var sp = document.createElement('canvas');
+      sp.width = Math.ceil(cw + 2 * M); sp.height = Math.ceil(ch + 2 * M);
+      var g = sp.getContext('2d');
+      var path = PC.jigsawPath({ id: id, cols: cols, rows: rows, index: i }, cw, ch, M);
+      g.save();
+      g.clip(path);
+      g.drawImage(small, M - c * cw, M - r * ch);
+      g.restore();
+      // 線ちょうどで切ると、となりとのあいだに細いすじが出るので、線の上を写真でなぞる
+      var pat = g.createPattern(small, 'no-repeat');
+      if (pat && pat.setTransform && window.DOMMatrix) {
+        pat.setTransform(new DOMMatrix().translate(M - c * cw, M - r * ch));
+        g.strokeStyle = pat;
+        g.lineWidth = 1.5;
+        g.stroke(path);
+      }
+      sprites.push(sp);
+      paths.push(path);
+    }
+    return {
+      sprites: sprites, paths: paths, small: small, cw: cw, ch: ch, M: M,
+      free: function () {
+        sprites.forEach(function (sp) { sp.width = sp.height = 0; });
+        small.width = small.height = 0;
+      }
+    };
+  }
+
+  /* 組み立て：ピースが1枚ずつはまっていく */
+  var assembleVideo = videoControl('assemble-video', function () {
+    var a = state.assemble;
+    if (!a) return null;
+    var total = a.cols * a.rows;
+    var pw = VW * 0.8;
+    var cw = Math.floor(pw / a.cols), ch = Math.round(cw * a.fragRatio);
+    var card = buildShareImage(a, cw, ch, total, total);
+    var k = Math.min(1, VH * 0.8 / card.height);
+    var cx = (VW - card.width * k) / 2, cy = (VH - card.height * k) / 2;
+    var f = Math.round(cw * a.cols * FRAME);
+    var photoH = ch * a.rows;
+    var order = shuffledOrder(total);
+    var START = 500, STEP = Math.max(180, Math.min(400, 3600 / total)), FADE = 450;
+    var placedAt = START + (total - 1) * STEP + FADE;
+    return {
+      end: placedAt + 600 + 1600,   // 文字が出て、少し止まる
+      name: 'omoide-puzzle-' + PC.idLabel(a.id),
+      cleanup: function () { card.width = card.height = 0; },
+      draw: function (g, ms) {
+        g.globalAlpha = 1;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = '#f5f0e6';
+        g.fillRect(0, 0, VW, VH);
+        g.save();
+        g.translate(cx, cy);
+        g.scale(k, k);
+        g.fillStyle = '#ffffff';
+        g.fillRect(0, 0, card.width, card.height);
+        g.save();
+        g.translate(f, f);
+        drawComposite(g, a, cw, ch, function (n) {
+          return clamp01((ms - START - order.indexOf(n) * STEP) / FADE);
+        }, true);
+        g.restore();
+        // 下の帯の文字は、そろってから出す
+        var bandY = f + photoH;
+        g.globalAlpha = clamp01((ms - placedAt) / 600);
+        g.drawImage(card, 0, bandY, card.width, card.height - bandY, 0, bandY, card.width, card.height - bandY);
+        g.restore();
+        g.globalAlpha = 1;
+      }
+    };
+  });
+
+  function resetVideo() { assembleVideo.reset(); }
+
+  /* ひとりで遊ぶ：組み上げたジグソーを、1枚ずつはめていく */
+  var soloVideo = videoControl('solo-video', function () {
+    var so = state.solo;
+    if (!so || !so.time) return null;
+    var img = so.img, n = so.n, total = n * n;
+    var card = videoCard(img.naturalHeight / img.naturalWidth);
+    var k = card.pw / img.naturalWidth;
+    var cut = cutSprites(img, n, n, so.id, card.pw, card.ph, function () { return so.M * k; });
+    var order = shuffledOrder(total);
+    var START = 500, STEP = Math.max(150, Math.min(400, 3600 / total)), FADE = 450;
+    var placedAt = START + (total - 1) * STEP + FADE;
+    var px = card.x + card.f, py = card.y + card.f;
+    return {
+      end: placedAt + 600 + 1600,
+      name: 'omoide-puzzle-solo',
+      cleanup: cut.free,
+      draw: function (g, ms) {
+        drawPaper(g, card);
+        g.fillStyle = '#ebebeb';
+        g.fillRect(px, py, card.pw, card.ph);
+        if (ms >= placedAt) {
+          g.drawImage(cut.small, px, py);   // そろったら、つなぎ目のない写真に
+        } else {
+          order.forEach(function (i, o) {
+            var t = clamp01((ms - START - o * STEP) / FADE);
+            if (t <= 0) return;
+            var drop = (1 - t) * cut.ch * 0.25;
+            g.globalAlpha = t;
+            g.drawImage(cut.sprites[i], px + (i % n) * cut.cw - cut.M, py + Math.floor(i / n) * cut.ch - cut.M - drop);
+          });
+          g.globalAlpha = 1;
+        }
+        g.globalAlpha = clamp01((ms - placedAt) / 600);
+        drawBand(g, px, py + card.ph, card.pw, card.band,
+          'ひとりで' + total + '枚、' + so.time + 'で組み上げました', '思い出パズル　' + PC.SITE);
+        g.globalAlpha = 1;
+      }
+    };
+  });
+
+  /* ピースを作ったとき：写真が割れて、みんなに配られていく */
+  var dealVideo = videoControl('deal-video', function () {
+    var m = state.made;
+    if (!m) return null;
+    var img = m.img, total = m.cols * m.rows;
+    var card = videoCard(img.naturalHeight / img.naturalWidth);
+    var cut = cutSprites(img, m.cols, m.rows, m.id, card.pw, card.ph, function (cw) {
+      return cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN);   // 配ったピースと同じ形
+    });
+    var px = card.x + card.f, py = card.y + card.f;
+    var order = shuffledOrder(total);
+    var HOLD = 800, SPLIT = 500;                  // まず写真のまま見せて、割れる
+    var START = HOLD + SPLIT + 300;
+    var STEP = Math.max(180, Math.min(420, 3200 / total)), FLY = 650;
+    var gone = START + (total - 1) * STEP + FLY;
+    // 飛んでいく先：左右と下に、順番にふりわける
+    var targets = order.map(function (i, o) {
+      var side = o % 3;
+      return side === 0 ? { x: -cut.cw * 1.5, y: VH * (0.3 + 0.4 * Math.random()), rot: -0.6 }
+        : side === 1 ? { x: VW + cut.cw * 0.5, y: VH * (0.3 + 0.4 * Math.random()), rot: 0.6 }
+        : { x: VW * (0.2 + 0.6 * Math.random()), y: VH + cut.ch, rot: 0.3 };
+    });
+    var title = total + '人で、1ピースずつ持っています';
+    // 小さな1行は短く（また会う日があれば、それだけ）
+    var line = (m.meetIn ? 'また会う日 ' + PC.dateLabel(PC.dayToDate(m.day + m.meetIn))
+                         : PC.dateLabel(PC.dayToDate(m.day))) + '　思い出パズル　' + PC.SITE;
+    return {
+      end: gone + 600 + 1800,
+      name: 'omoide-puzzle-' + PC.idLabel(m.id) + '-share',
+      cleanup: cut.free,
+      draw: function (g, ms) {
+        drawPaper(g, card);
+        g.fillStyle = '#ebebeb';
+        g.fillRect(px, py, card.pw, card.ph);
+        if (ms < HOLD) {
+          g.drawImage(cut.small, px, py);
+        } else {
+          // 配ったあとの形を、うすい線で残す（集まったら、ここに戻る）
+          g.strokeStyle = '#c8c8c8';
+          g.lineWidth = 1.5;
+          for (var i = 0; i < total; i++) {
+            g.save();
+            g.translate(px + (i % m.cols) * cut.cw - cut.M, py + Math.floor(i / m.cols) * cut.ch - cut.M);
+            g.stroke(cut.paths[i]);
+            g.restore();
+          }
+          var gap = clamp01((ms - HOLD) / SPLIT) * cut.cw * 0.06;   // 少しずつすきまが開く
+          order.forEach(function (idx, o) {
+            var c = idx % m.cols, r = Math.floor(idx / m.cols);
+            var x0 = px + c * cut.cw - cut.M + (c - (m.cols - 1) / 2) * gap;
+            var y0 = py + r * cut.ch - cut.M + (r - (m.rows - 1) / 2) * gap;
+            var t = clamp01((ms - START - o * STEP) / FLY);
+            if (t >= 1) return;
+            var e = t * t;                          // だんだん速く
+            var tg = targets[o];
+            var x = x0 + (tg.x - x0) * e, y = y0 + (tg.y - y0) * e;
+            g.save();
+            g.translate(x + cut.cw / 2 + cut.M, y + cut.ch / 2 + cut.M);
+            g.rotate(tg.rot * e);
+            g.drawImage(cut.sprites[idx], -cut.cw / 2 - cut.M, -cut.ch / 2 - cut.M);
+            g.restore();
+          });
+        }
+        g.globalAlpha = clamp01((ms - gone) / 600);
+        drawBand(g, px, py + card.ph, card.pw, card.band, title, line);
+        g.globalAlpha = 1;
+      }
+    };
+  });
 
   /* ---------- ひとりで遊ぶ ---------- */
 
@@ -885,7 +1089,8 @@
     var id = newId();
     var started = Date.now();
     if (soloBoard) soloBoard.destroy();
-    state.solo = { n: n };
+    state.solo = { n: n, img: img, id: id, M: M, time: null };
+    soloVideo.reset();
     $('solo-title').textContent = 'ピースを指で動かして、はめてください';
     $('solo-status').textContent = '';
     show('solo');   // 盤の幅を測るため、先に画面を出す
@@ -904,6 +1109,8 @@
         var time = sec < 60 ? sec + '秒' : Math.floor(sec / 60) + '分' + (sec % 60 ? sec % 60 + '秒' : '');
         $('solo-title').textContent = 'そろいました';
         $('solo-status').textContent = n * n + '枚のピースを、' + time + 'で組み上げました。';
+        state.solo.time = time;
+        soloVideo.offer();
       },
       drawFinal: function (g, w, h) { g.drawImage(img, 0, 0, w, h); }
     });
@@ -921,5 +1128,6 @@
 
   // 動作確認用
   window.__omoide = { state: state, makePieces: makePieces, addPieces: addPieces, loadImage: loadImage,
-    boards: function () { return { hand: hand, solo: soloBoard }; } };
+    boards: function () { return { hand: hand, solo: soloBoard }; },
+    videos: function () { return { assemble: assembleVideo.file(), solo: soloVideo.file(), deal: dealVideo.file() }; } };
 })();
