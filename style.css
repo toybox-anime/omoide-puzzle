@@ -604,3 +604,16 @@ main { overflow-x: hidden; overflow-x: clip; }
 /* 待ち受け用・カレンダー */
 .wall-button { display: block; margin-top: 8px; font-size: 14px; text-align: left; }
 .calendar-button { display: block; margin: 8px 0 16px; text-align: left; }
+
+/* そろった瞬間：インスタント写真が現像されるように、うすい色からゆっくり本当の色へ */
+.developing { animation: develop 2.6s ease-out both; }
+
+@keyframes develop {
+  from { filter: saturate(0) brightness(1.35) contrast(0.6); }
+  40% { filter: saturate(0.35) brightness(1.15) contrast(0.8); }
+  to { filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .developing { animation: none; }
+}

@@ -13,6 +13,55 @@
   //   pieces      … 動かすピースの番号
   //   placed      … はじめからはまっている番号 {i: true}
   //   onPlace(i), onDone(), drawFinal(g, w, h)
+  /* はまる音：木のピースを置いたような、小さな「コトッ」。音の部品は持たず、その場で作る。
+   * iPhone はマナーモードのときは鳴らさない（ambient にする） */
+  var audio = null;
+  function wakeAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'ambient';
+      if (!audio) audio = new AC();
+      if (audio.state === 'suspended') audio.resume();
+    } catch (e) { audio = null; }
+  }
+
+  function knock() {
+    if (!audio || audio.state !== 'running') return;
+    try {
+      var t = audio.currentTime;
+      var out = audio.createGain();
+      out.gain.value = 0.35;
+      out.connect(audio.destination);
+      // 低い「コ」：すぐ下がって消える
+      var o = audio.createOscillator();
+      var og = audio.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(220, t);
+      o.frequency.exponentialRampToValueAtTime(110, t + 0.06);
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.exponentialRampToValueAtTime(1, t + 0.004);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.connect(og); og.connect(out);
+      o.start(t); o.stop(t + 0.1);
+      // かたい「トッ」：短いざらざらした音
+      var len = Math.floor(audio.sampleRate * 0.02);
+      var buf = audio.createBuffer(1, len, audio.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      var n = audio.createBufferSource();
+      n.buffer = buf;
+      var f = audio.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1800;
+      f.Q.value = 1.2;
+      var ng = audio.createGain();
+      ng.gain.value = 0.5;
+      n.connect(f); f.connect(ng); ng.connect(out);
+      n.start(t);
+    } catch (e) { /* 鳴らせなくても続ける */ }
+  }
+
   function create(canvas, opts) {
     var g = canvas.getContext('2d');
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -220,6 +269,7 @@
       var n = hit(pt);
       if (n === -1) return;
       e.preventDefault();
+      wakeAudio();   // 音は、さわったときにしか準備できない
       var p = loose.splice(n, 1)[0];
       loose.push(p);                    // いちばん上に
       drag = { p: p, id: e.pointerId, dx: p.x - pt.x, dy: p.y - pt.y };
@@ -242,6 +292,7 @@
       if (!drag || e.pointerId !== drag.id) return;
       var p = drag.p;
       drag = null;
+      wakeAudio();   // iPhone は、指を離したときに準備できることが多い
       p.tray = p.y * s > boardH;
       var t = target(p.i);
       var near = Math.hypot(p.x - t.x, p.y - t.y) < Math.min(opts.cellW, opts.cellH) * SNAP;
@@ -251,6 +302,7 @@
         if (!reduce) popAt[p.i] = performance.now();
         // 手に「カチッ」と伝える（震えるスマホだけ。iPhone は震えない）
         if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) { /* 使えない */ } }
+        knock();
         if (opts.onPlace) opts.onPlace(p.i);
         if (!loose.length) {
           // 最後の1枚が「カチッ」とはまるのを見せてから、そろった画面にする
