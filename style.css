@@ -622,3 +622,49 @@ main { overflow-x: hidden; overflow-x: clip; }
 .home-tip { margin: 32px 0 8px; }
 .home-tip-title { margin: 0 0 4px; font-weight: 700; }
 .home-tip .hint { margin: 0 0 12px; }
+
+/* そろった写真の裏（手紙） */
+.photo-flip {
+  position: relative;
+  -webkit-perspective: 1400px;
+  perspective: 1400px;
+}
+.photo-flip .result,
+.photo-back {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: transform 0.9s ease-in-out;
+}
+.photo-back {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  bottom: 20px;
+  overflow: auto;
+  padding: 8% 7%;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: #1a1a1a;
+  transform: rotateY(-180deg);
+}
+.photo-back[hidden] { display: none; }
+.photo-flip.flipped .result { transform: rotateY(180deg); }
+.photo-flip.flipped .photo-back { transform: rotateY(0deg); }
+.photo-back-heading {
+  margin: 0 0 12px;
+  font-size: 14px;
+  color: #595959;
+}
+.photo-back-text {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+#flip-button { display: block; margin: -8px 0 20px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-flip .result,
+  .photo-back { transition: none; }
+}

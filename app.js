@@ -584,6 +584,7 @@
     $('save-result').hidden = true;
     $('reunion').hidden = true;
     $('assemble-canvas').classList.remove('developing');
+    resetFlip();
     showAge(a, -1, 0);
     $('wallpaper-save').hidden = true;
     $('letter-result').hidden = true;
@@ -838,7 +839,11 @@
       showAge(a, have, total);
 
       // 全部そろった瞬間：インスタント写真が現像されるように、うすい色から本当の色へ
-      if (have === total && !a.developed) { a.developed = true; develop($('assemble-canvas')); }
+      if (have === total && !a.developed) {
+        a.developed = true;
+        develop($('assemble-canvas'));
+        closeSeams(a, canvas, cw, ch, run);
+      }
 
       var r = reunionText(a, have, total);
       if (r) {
@@ -847,6 +852,7 @@
         $('reunion').hidden = false;
       }
       renderLetter(have, total);
+      offerFlip(a, have, total, run);
 
       toBlob(buildShareImage(a, cw, ch, have, total), 'image/jpeg', 0.92).then(function (blob) {
         if (run !== a.run) return;
@@ -921,8 +927,11 @@
     box.hidden = false;
     var text = have === total ? PC.joinLetter(a.letterLength, a.letterChunks, total) : null;
     if (text) {
-      $('letter-heading').textContent = 'ピースを作った日の手紙';
-      $('letter-text').textContent = text;
+      // そろったら、手紙は写真の裏に書いてある
+      box.hidden = true;
+      $('photo-back-heading').textContent = a.day !== null
+        ? PC.dateLabel(PC.dayToDate(a.day)) + '　ピースを作った日の手紙' : 'ピースを作った日の手紙';
+      $('photo-back-text').textContent = text;
     } else {
       $('letter-heading').textContent = '手紙が入っています';
       $('letter-text').textContent = '全員のピースがそろうと読めます。あと' + (total - have) + '枚です。';
@@ -931,6 +940,90 @@
 
   $('save-result').addEventListener('click', function () {
     if (state.resultFile) saveFiles([state.resultFile]);
+  });
+
+  /* ---------- すき間がすっと消える ----------
+     全部そろった瞬間、ピースの境目に細いすき間を見せて、それがゆっくり閉じて1枚の写真になる */
+  function closeSeams(a, canvas, cw, ch, run) {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    var g = canvas.getContext('2d');
+    var snap = document.createElement('canvas');
+    snap.width = canvas.width;
+    snap.height = canvas.height;
+    snap.getContext('2d').drawImage(canvas, 0, 0);
+    var M = a.jigsaw ? cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN) : 0;
+    var total = a.cols * a.rows;
+    var paths = [];
+    for (var i = 0; i < total; i++) {
+      var p;
+      if (a.jigsaw) p = PC.jigsawPath({ id: a.id, cols: a.cols, rows: a.rows, index: i }, cw, ch, M);
+      else { p = new Path2D(); p.rect(0, 0, cw, ch); }
+      paths.push({ p: p, x: (i % a.cols) * cw - M, y: Math.floor(i / a.cols) * ch - M });
+    }
+    var HOLD = 350, CLOSE = 1300, start = performance.now();
+    var width0 = Math.max(3, cw * 0.018);
+    function step(now) {
+      if (run !== a.run || !snap.width) return;
+      var t = Math.min(1, Math.max(0, (now - start - HOLD) / CLOSE));
+      var e = 1 - Math.pow(1 - t, 3);   // さいごはゆっくり
+      g.drawImage(snap, 0, 0);
+      if (t < 1) {
+        g.save();
+        g.strokeStyle = 'rgba(255,255,255,' + (0.95 * (1 - e)).toFixed(3) + ')';
+        g.lineWidth = width0 * (1 - e);
+        g.lineJoin = 'round';
+        paths.forEach(function (q) {
+          g.setTransform(1, 0, 0, 1, q.x, q.y);
+          g.stroke(q.p);
+        });
+        g.restore();
+        requestAnimationFrame(step);
+      } else {
+        snap.width = snap.height = 0;
+      }
+    }
+    step(start);
+  }
+
+  /* ---------- 写真が裏返って手紙 ----------
+     手紙が入っていたら、そろって色が戻ったあと、写真がくるっと裏返る */
+  function setFlipped(on) {
+    var box = $('photo-flip');
+    box.classList.toggle('flipped', on);
+    $('photo-back').setAttribute('aria-hidden', on ? 'false' : 'true');
+    $('assemble-canvas').setAttribute('aria-hidden', on ? 'true' : 'false');
+    $('flip-button').textContent = on ? '写真の表にもどる' : '写真の裏を見る';
+  }
+
+  function resetFlip() {
+    setFlipped(false);
+    $('photo-back').hidden = true;
+    $('photo-back-text').textContent = '';
+    $('flip-button').hidden = true;
+  }
+
+  function offerFlip(a, have, total, run) {
+    if (have !== total || !a.letterLength || !$('photo-back-text').textContent) { resetFlip(); return; }
+    $('photo-back').hidden = false;
+    $('flip-button').hidden = false;
+    if (a.flipShown) return;
+    a.flipShown = true;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;   // 動きをへらす設定なら、自分で押したときだけ裏返す
+    // 浮かび上がる演出（2.6秒）とすき間が閉じるのを見てから
+    setTimeout(function () {
+      if (run !== a.run || state.assemble !== a) return;
+      setFlipped(true);
+    }, 3800);
+  }
+
+  $('flip-button').addEventListener('click', function () {
+    setFlipped(!$('photo-flip').classList.contains('flipped'));
+  });
+  $('photo-flip').addEventListener('click', function () {
+    if ($('flip-button').hidden) return;
+    setFlipped(!this.classList.contains('flipped'));
   });
 
   $('assemble-reset').addEventListener('click', function () {
@@ -944,6 +1037,7 @@
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
     $('letter-result').hidden = true;
+    resetFlip();
     $('reunion').hidden = true;
     $('save-result').hidden = true;
     this.hidden = true;
