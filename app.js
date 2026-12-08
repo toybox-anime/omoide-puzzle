@@ -60,7 +60,10 @@
   // 保存・送る。共有の画面が使えればそれを、なければダウンロード。
   function saveFiles(files) {
     if (navigator.canShare && navigator.share && navigator.canShare({ files: files })) {
-      navigator.share({ files: files }).catch(function () { /* 閉じただけ */ });
+      navigator.share({ files: files }).catch(function (err) {
+        if (err && err.name === 'AbortError') return;   // 閉じただけ
+        alert('保存の画面を開けませんでした。もう一度ボタンを押してください。');
+      });
       return;
     }
     files.forEach(function (f, i) {
@@ -95,10 +98,12 @@
     var file = e.target.files[0];
     e.target.value = '';
     if (!file) return;
-    state.shotDate = null;
     var shot = readShotDate(file);
     loadImage(file).then(function (img) {
       state.photo = img;
+      state.shotDate = null;              // 読めてから消す（読めなかったときは前の写真の日のまま）
+      $('shot-note').hidden = true;
+      updateLetterCount();
       state.previewId = newId();
       show('make');
       drawSplit(true);
@@ -203,7 +208,7 @@
     var ptr = find(ifd0, 0x8769);              // Exif の中身の場所
     if (!ptr) return null;
     var exif = t + u32(ptr + 8);
-    var e = find(exif, 0x9003) || find(exif, 0x9004);   // 撮った日時 → なければデジタル化した日時
+    var e = find(exif, 0x9003);   // 撮った日時だけ（デジタル化した日は、昔の写真を読みこんだ日になりやすいので使わない）
     if (!e || u16(e + 2) !== 2 || u32(e + 4) < 10) return null;
     var p = t + u32(e + 8);
     if (p + 10 > end) return null;
@@ -235,6 +240,7 @@
       box.appendChild(sp);
     });
     box.hidden = false;
+    updateLetterCount();
   }
 
   document.addEventListener('click', function (e) {
@@ -330,7 +336,15 @@
     var box = $('letter');
     var left = cap - box.value.length;
     $('letter-count').textContent = state.people + '人なら' + cap + '文字まで。' +
-      (left >= 0 ? 'あと' + left + '文字' : (-left) + '文字多いので、そのままだと最後が入りません');
+      (left >= 0 ? 'あと' + left + '文字' : (-left) + '文字多いので、そのままだと最後が入りません') +
+      (shotLeftOut(box.value) ? '。手紙がいっぱいなので、撮った日は入りません（' + Math.max(1, 1 - left) + '文字短くすると入ります）' : '');
+  }
+
+  // 撮った日が分かっているのに、手紙がいっぱいで入らないか（作るときと同じ分け方で確かめる）
+  function shotLeftOut(text) {
+    if (!state.shotDate || !state.photo || $('shot-note').hidden) return false;
+    var g = gridFor(state.people, state.photo), total = g.cols * g.rows;
+    return !PC.shotSlotFree(PC.splitLetter(text.trim(), total).length, total);
   }
 
   $('letter').addEventListener('input', updateLetterCount);
@@ -380,6 +394,10 @@
 
   $('make-button').addEventListener('click', function () {
     var btn = this;
+    if ($('meet-date').value && !meetInDays()) {
+      alert('「また会う日」は、明日から' + Math.floor(PC.MEET_MAX / 365) + '年先までの日を選んでください。決めないときは、空にしてください。');
+      return;
+    }
     btn.disabled = true;
     btn.textContent = '作っています…';
     makePieces(state.photo, state.people, $('letter').value.trim(), meetInDays()).then(function (files) {
@@ -729,7 +747,7 @@
 
   function notesText(a) {
     var msg = '';
-    if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。';
+    if (a.others) msg += '別のパズルのピースが' + a.others + '枚まじっていたので、よけました。ちがうパズルを組み立てるときは、「はじめからやり直す」を押してください。';
     if (a.unreadable) msg += 'ピースとして読めない画像が' + a.unreadable + '枚ありました（スクリーンショットや、切り取った画像は読めません）。';
     return msg;
   }

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>思い出パズル：しくみの自動確認</title></head>
+<body>
+<h1>しくみの自動確認</h1>
+<p>ピースに入れる・読むしくみを、いろいろな組み合わせで作って読み直します。全部 OK でなければ出さないこと。</p>
+<pre id="out">確かめています…</pre>
+<script src="../puzzle-code.js"></script>
+<script>
+var PC = window.PuzzleCode;
+var out = [], bad = 0;
+function check(name, ok, detail) {
+  if (!ok) bad++;
+  out.push((ok ? 'OK  ' : 'NG  ') + name + (ok || !detail ? '' : '  ' + detail));
+}
+
+// 決まった並びの乱数（毎回同じ組み合わせで確かめる）
+var seed = 12345;
+function rand(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; }
+
+function photo(w, h) {
+  var c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  var g = c.getContext('2d');
+  for (var i = 0; i < 24; i++) {
+    g.fillStyle = 'hsl(' + rand(360) + ',' + (30 + rand(60)) + '%,' + (15 + rand(75)) + '%)';
+    g.fillRect(rand(w), rand(h), 40 + rand(w / 2), 40 + rand(h / 2));
+  }
+  return c;
+}
+
+function toImage(canvas, quality, scale) {
+  var c = canvas;
+  if (scale && scale !== 1) {
+    c = document.createElement('canvas');
+    c.width = Math.round(canvas.width * scale);
+    c.height = Math.round(canvas.height * scale);
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  }
+  return new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', quality); }).then(function (blob) {
+    var img = new Image();
+    img.src = URL.createObjectURL(blob);
+    return img.decode().then(function () { return img; });
+  });
+}
+
+(async function () {
+  // 1. 手紙を分けてつなぐ：どの人数・どの長さでも、元に戻る。1枚欠けたら読めない
+  var letterOk = true, missingOk = true;
+  [2, 3, 4, 6, 8, 9, 12].forEach(function (n) {
+    var cap = PC.letterCapacity(n);
+    [0, 1, 5, cap - 1, cap, cap + 10].forEach(function (len) {
+      var text = '';
+      for (var i = 0; i < len; i++) text += String.fromCharCode(0x3042 + rand(80));
+      var s = PC.splitLetter(text, n);
+      var chunks = {};
+      s.chunks.forEach(function (c, i) { chunks[i] = c; });
+      if (PC.joinLetter(s.length, chunks, n) !== text.slice(0, cap)) letterOk = false;
+      if (n > 1 && len > 0) { delete chunks[rand(n)]; if (PC.joinLetter(s.length, chunks, n) !== null) missingOk = false; }
+    });
+  });
+  check('手紙を分けて、つなぐと元に戻る（7人数×6長さ）', letterOk);
+  check('1枚でも欠けると手紙は読めない', missingOk);
+
+  // 絵文字を途中で切らない
+  var emo = PC.splitLetter('あ'.repeat(23) + '😀', 2);
+  check('上限のところで絵文字を半分に切らない', emo.length === 23);
+
+  // 2. 日付の行き来
+  var dayOk = true;
+  for (var k = 0; k < 200; k++) {
+    var d = new Date(2000 + rand(60), rand(12), 1 + rand(28));
+    var back = PC.dayToDate(PC.dayNumber(d));
+    if (back.getFullYear() !== d.getFullYear() || back.getMonth() !== d.getMonth() || back.getDate() !== d.getDate()) dayOk = false;
+  }
+  check('日付 → 日数 → 日付 で同じ日に戻る（200日）', dayOk);
+
+  // 3. 撮った日をしまう場所：手紙と重ならない
+  var shotOk = true;
+  [2, 3, 4, 6, 8, 9, 12].forEach(function (n) {
+    var cap = PC.letterCapacity(n);
+    [0, 3, cap - 1, cap, cap + 5].forEach(function (len) {
+      var s = PC.splitLetter('い'.repeat(len), n);
+      var chunks = PC.addShot(s.chunks, s.length, n, 2675);
+      var map = {};
+      chunks.forEach(function (c, i) { map[i] = c; });
+      if (PC.joinLetter(s.length, map, n) !== 'い'.repeat(Math.min(len, cap))) shotOk = false;
+      var last = { cols: n, rows: 1, index: n - 1, letterLength: s.length, letterChunk: (chunks[n - 1] || []).concat(Array(12).fill(0)).slice(0, 12) };
+      var expect = s.length <= 12 * n - 1 ? 2675 : 0;
+      if (PC.readShot(last) !== expect) shotOk = false;
+      var first = { cols: n, rows: 1, index: 0, letterLength: s.length, letterChunk: (chunks[0] || []).concat(Array(12).fill(0)).slice(0, 12) };
+      if (n > 1 && PC.readShot(first) !== 0) shotOk = false;
+    });
+  });
+  check('撮った日を足しても手紙はそのまま。手紙がいっぱいのときは足さない', shotOk);
+
+  // 4. 本物のピースを作って、ふつうに・小さく・強く圧縮して読み直す
+  var cases = [
+    { people: [2, 1], w: 1200, h: 900 },
+    { people: [2, 2], w: 900, h: 1200 },
+    { people: [3, 2], w: 1600, h: 900 },
+    { people: [3, 3], w: 1000, h: 1000 },
+    { people: [4, 3], w: 1200, h: 1600 }
+  ];
+  for (var ci = 0; ci < cases.length; ci++) {
+    var cs = cases[ci], cols = cs.people[0], rows = cs.people[1], total = cols * rows;
+    var src = photo(cs.w, cs.h);
+    var id = 1 + rand(0xfffffe), day = 9000 + rand(800), meetIn = ci % 2 ? 1 + rand(8000) : 0;
+    // 3×2 は「いっぱいの1文字手前」（撮った日も入る）、4×3 は「いっぱい」（撮った日は入らない）
+    var textLen = ci === 2 ? PC.letterCapacity(total) - 1 : ci === 4 ? PC.letterCapacity(total) : Math.min(20, PC.letterCapacity(total));
+    var text = 'また会おう'.repeat(40).slice(0, textLen);
+    var split = PC.splitLetter(text, total);
+    var shotAgo = ci % 3 !== 1 || ci === 4 ? 1 + rand(9000) : 0;
+    var chunks = PC.addShot(split.chunks, split.length, total, shotAgo);
+    var sw = cs.w / cols, sh = cs.h / rows;
+    var cellW = Math.round(Math.min(1080, Math.max(720, sw)));
+    var label = cols + '×' + rows;
+    var allOk = true, why = '';
+    var map = {}, shotRead = 0;
+    for (var i = 0; i < total; i++) {
+      var piece = PC.drawJigsawPiece(src, (i % cols) * sw, Math.floor(i / cols) * sh, sw, sh, cellW, {
+        id: id, cols: cols, rows: rows, index: i, day: day,
+        letterLength: split.length, letterChunk: chunks[i], meetIn: meetIn
+      });
+      // そのまま・LINE などで小さくされたとき・強く圧縮されたとき
+      var variants = [[0.92, 1], [0.8, 0.5], [0.6, 0.75]];
+      for (var v = 0; v < variants.length; v++) {
+        var img = await toImage(piece, variants[v][0], variants[v][1]);
+        var r = PC.readPiece(img);
+        var ok = r && r.version === 3 && r.id === id && r.index === i && r.cols === cols && r.rows === rows &&
+          r.day === day && r.meetIn === meetIn && r.letterLength === split.length;
+        if (!ok) { allOk = false; why = '何枚目 ' + i + '・品質 ' + variants[v][0] + '・大きさ ' + variants[v][1] + ' → ' + JSON.stringify(r && { id: r.id, index: r.index, day: r.day }); }
+        if (r && v === 2) { map[r.index] = r.letterChunk; if (PC.readShot(r)) shotRead = PC.readShot(r); }
+        URL.revokeObjectURL(img.src);
+      }
+    }
+    check(label + ' のピースを作って、そのまま・半分の大きさ・強い圧縮で読める', allOk, why);
+    check(label + ' の手紙が、強く圧縮したピースからでも戻る', PC.joinLetter(split.length, map, total) === text);
+    var shotExpect = PC.shotSlotFree(split.length, total) ? shotAgo : 0;
+    check(label + '（手紙' + text.length + '文字）の撮った日（' + (shotExpect || 'なし') + '）が読める', shotRead === shotExpect);
+  }
+
+  // 5. ジグソーの形：となり合う辺はかみ合う（同じ線の上で、片方の内はもう片方の外）
+  var shapeOk = true;
+  [[2, 2], [3, 2], [4, 3]].forEach(function (p) {
+    var cols = p[0], rows = p[1], id = 1 + rand(0xfffffe);
+    var cw = 300, ch = 240, M = cw * PC.V3_MARGIN / (1 - 2 * PC.V3_MARGIN);
+    var c = document.createElement('canvas'), g = c.getContext('2d');
+    for (var y = 0; y < rows; y++) for (var x = 0; x < cols - 1; x++) {
+      var a = PC.jigsawPath({ id: id, cols: cols, rows: rows, index: y * cols + x }, cw, ch, M);
+      var b = PC.jigsawPath({ id: id, cols: cols, rows: rows, index: y * cols + x + 1 }, cw, ch, M);
+      // 右の辺のまわりを細かく見る（b は cw だけ右にずれている）
+      for (var t = 0.2; t < 0.8; t += 0.05) for (var d = -0.2; d <= 0.2; d += 0.05) {
+        var px = M + cw + d * cw, py = M + t * ch;
+        var inA = g.isPointInPath(a, px, py), inB = g.isPointInPath(b, px - cw, py);
+        if (Math.abs(d) > 0.01 && inA === inB) shapeOk = false;
+      }
+    }
+  });
+  check('となり合うピースの凸凹がかみ合う（すき間も重なりもない）', shapeOk);
+
+  out.push('');
+  out.push(bad ? bad + ' 件 NG' : '全部 OK');
+  document.getElementById('out').textContent = out.join('\n');
+  document.title = (bad ? 'NG ' : 'OK ') + document.title;
+})().catch(function (e) {
+  document.getElementById('out').textContent = 'NG  とちゅうで止まりました：' + e;
+});
+</script>
+</body>
+</html>

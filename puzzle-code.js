@@ -448,6 +448,7 @@
     MEET_MAX: MEET_MAX,
     addShot: addShot,
     readShot: readShot,
+    shotSlotFree: shotSlotFree,
     splitLetter: splitLetter,
     joinLetter: joinLetter,
     dayNumber: dayNumber,
