@@ -204,11 +204,33 @@
   $('letter').addEventListener('input', updateLetterCount);
   updateLetterCount();
 
+  // また集まる日：明日から、ピースに入れられるいちばん先の日まで
+  function dateValue(d) {
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+  }
+  (function setMeetRange() {
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    $('meet-date').min = dateValue(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1));
+    $('meet-date').max = dateValue(new Date(today.getFullYear(), today.getMonth(), today.getDate() + PC.MEET_MAX));
+  })();
+
+  // 入力された日が、今日から何日先か。決めていない・おかしい日は 0
+  function meetInDays() {
+    var v = $('meet-date').value;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return 0;
+    var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var n = PC.dayNumber(d) - PC.dayNumber(new Date());
+    return n >= 1 && n <= PC.MEET_MAX ? n : 0;
+  }
+
   $('make-button').addEventListener('click', function () {
     var btn = this;
     btn.disabled = true;
     btn.textContent = '作っています…';
-    makePieces(state.photo, state.people, $('letter').value.trim()).then(function (files) {
+    makePieces(state.photo, state.people, $('letter').value.trim(), meetInDays()).then(function (files) {
       state.pieceFiles = files;
       renderPieceList(files);
       $('pieces-title').textContent = files.length + '枚のピースができました';
@@ -222,7 +244,7 @@
   });
 
   // ピースを作る（版3：ジグソーの形）
-  function makePieces(img, people, letter) {
+  function makePieces(img, people, letter, meetIn) {
     var grid = gridFor(people, img);
     var total = grid.cols * grid.rows;
     var sw = img.naturalWidth / grid.cols, sh = img.naturalHeight / grid.rows;
@@ -238,7 +260,7 @@
       var c = i % grid.cols, r = Math.floor(i / grid.cols);
       var piece = PC.drawJigsawPiece(img, c * sw, r * sh, sw, sh, cellW, {
         id: id, cols: grid.cols, rows: grid.rows, index: i, day: day,
-        letterLength: split.length, letterChunk: split.chunks[i]
+        letterLength: split.length, letterChunk: split.chunks[i], meetIn: meetIn || 0
       });
       return toBlob(piece, 'image/jpeg', 0.92).then(function (blob) {
         return new File([blob], 'omoide-puzzle-' + label + '-' + (i + 1) + 'of' + total + '.jpg', { type: 'image/jpeg' });
@@ -308,6 +330,7 @@
         width: Math.min(MAX_FRAG, Math.round(geo.cw)),
         pieces: {},
         day: null,
+        meetDay: null,    // また集まる日（作った日からの日数で入っている）
         letterLength: 0,
         letterChunks: {},
         shown: {},
@@ -329,10 +352,39 @@
         a.day = r.info.day;
         a.letterLength = r.info.letterLength;
         a.letterChunks[r.info.index] = r.info.letterChunk;
+        if (r.info.meetIn) a.meetDay = r.info.day + r.info.meetIn;
       }
     });
     resetVideo();
+    renderMeet();
     startHand();
+  }
+
+  // 約束の日まで、あと何日
+  function renderMeet() {
+    var a = state.assemble;
+    var box = $('meet-note');
+    if (!a || a.meetDay === null) { box.hidden = true; return; }
+    var meet = PC.dayToDate(a.meetDay);
+    var label = meet.getFullYear() + '年' + (meet.getMonth() + 1) + '月' + meet.getDate() + '日';
+    var left = a.meetDay - PC.dayNumber(new Date());
+    box.textContent = '';
+    if (left > 0) {
+      box.appendChild(document.createTextNode('約束の日まで'));
+      var n = document.createElement('span');
+      n.className = 'days';
+      n.textContent = 'あと' + left + '日';
+      box.appendChild(n);
+      var d = document.createElement('span');
+      d.className = 'meet-date';
+      d.textContent = label;
+      box.appendChild(d);
+    } else if (left === 0) {
+      box.textContent = '今日は、約束の日（' + label + '）です。';
+    } else {
+      box.textContent = '約束の日は、' + label + 'でした。';
+    }
+    box.hidden = false;
   }
 
   /* 指ではめる。まだはめていないピースを、盤の下にばらばらに出す */
@@ -644,6 +696,7 @@
     stopHand();
     resetVideo();
     state.assemble = null;
+    $('meet-note').hidden = true;
     state.resultFile = null;
     $('assemble-canvas').hidden = true;
     $('letter-result').hidden = true;

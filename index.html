@@ -17,7 +17,7 @@
 <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121c19" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <main>
@@ -82,6 +82,11 @@
       <textarea id="letter" rows="3" placeholder="例：10年後も、このメンバーで集まろう"></textarea>
       <p class="hint" id="letter-count" aria-live="polite"></p>
     </div>
+    <div class="field">
+      <label for="meet-date" class="field-label">また集まる日</label>
+      <p class="hint"><span class="nb">決めなくても大丈夫です。</span><span class="nb">決めておくと、</span><span class="nb">ピースに日付が入り、</span><span class="nb">組み立てる画面で</span><span class="nb">「あと何日」と出ます。</span></p>
+      <input type="date" id="meet-date" class="date-input">
+    </div>
     <button type="button" class="button primary" id="make-button">ピースを作る</button>
 
     <div class="solo">
@@ -114,6 +119,7 @@
       ピースの画像を選ぶ
       <input type="file" id="piece-input" accept="image/*" multiple hidden>
     </label>
+    <p class="meet-note" id="meet-note" hidden></p>
     <p class="status" id="assemble-status" role="status"></p>
     <canvas class="hand-board" id="hand-board" role="img" aria-label="組み立ての盤。下のピースを指で動かして、上の盤にはめます" hidden></canvas>
     <button type="button" class="text-button" id="auto-place" hidden>自動ではめる</button>
@@ -149,9 +155,9 @@
 <footer>
   <p>思い出パズル ・ ナノトイラボ</p>
 </footer>
-<script src="puzzle-code.js?v=12"></script>
+<script src="puzzle-code.js?v=13"></script>
 <script src="board.js?v=1"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>

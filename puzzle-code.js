@@ -74,8 +74,11 @@
 
   /* ---------- 版2 ----------
    * 288マス：目印4 版4 番号24 横3 縦3 何枚目6 作った日16 手紙の長さ7
-   *          手紙のかけら 16×12 予備13 しらべ用16
+   *          手紙のかけら 16×12 会う日まで13 しらべ用16
+   * 会う日まで：作った日から、また集まる日までの日数（0 は決めていない）。
+   * 前は「予備（いつも0）」だったので、会う日を決めていないピースは前と同じ並びになる
    */
+  var MEET_MAX = 8191;
   function encodeV2(info, version) {
     var bits = V2.sync.slice();
     pushNumber(bits, version || 2, 4);
@@ -91,7 +94,8 @@
       var u = k < chunk.length ? chunk[k] : 0;
       pushNumber(bits, (u ^ m[info.index * V2_UNITS + k]) & 0xffff, 16);
     }
-    pushNumber(bits, 0, 13);
+    var meet = Math.round(info.meetIn || 0);
+    pushNumber(bits, meet >= 1 && meet <= MEET_MAX ? meet : 0, 13);
     pushNumber(bits, crc(bits, 16, 0x1021), 16);
     return bits;
   }
@@ -101,7 +105,6 @@
     if (crc(bits.slice(0, 272), 16, 0x1021) !== readNumber(bits, 272, 16)) return null;
     var version = readNumber(bits, 4, 4);       // 版2と版3はマスの並びが同じ
     if (version !== 2 && version !== 3) return null;
-    if (readNumber(bits, 259, 13) !== 0) return null;
     var info = {
       version: version,
       id: readNumber(bits, 8, 24),
@@ -110,7 +113,8 @@
       index: readNumber(bits, 38, 6),
       day: readNumber(bits, 44, 16),
       letterLength: readNumber(bits, 60, 7),
-      letterChunk: []
+      letterChunk: [],
+      meetIn: readNumber(bits, 259, 13)
     };
     var m = mask16(info.id, V2_UNITS * 64);
     for (var k = 0; k < V2_UNITS; k++) {
@@ -324,6 +328,9 @@
     g.textAlign = 'right';
     g.fillText(dateLabel(dayToDate(info.day)), w - pad, top);
     g.fillText('No. ' + idLabel(info.id), w - pad, top + Math.round(w * 0.05));
+    if (info.meetIn) {
+      g.fillText('また会う日 ' + dateLabel(dayToDate(info.day + info.meetIn)), w - pad, top + Math.round(w * 0.09));
+    }
 
     g.textAlign = 'left';
     g.fillStyle = '#1a1a1a';
@@ -408,6 +415,7 @@
     readPiece: readPiece,
     idLabel: idLabel,
     letterCapacity: letterCapacity,
+    MEET_MAX: MEET_MAX,
     splitLetter: splitLetter,
     joinLetter: joinLetter,
     dayNumber: dayNumber,
