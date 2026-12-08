@@ -617,3 +617,8 @@ main { overflow-x: hidden; overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .developing { animation: none; }
 }
+
+/* ホーム画面に置く案内 */
+.home-tip { margin: 32px 0 8px; }
+.home-tip-title { margin: 0 0 4px; font-weight: 700; }
+.home-tip .hint { margin: 0 0 12px; }

@@ -354,7 +354,20 @@
     if (jig) path = PC.jigsawPath(info, geo.cw, geo.ch, geo.M);
     else { path = new Path2D(); path.rect(0, 0, W, fh); }
     g.clip(path);
-    g.drawImage(img, 0, 0, W, fh, 0, 0, boxW, boxH);
+    var age = ageAmount(info.day);
+    if (age) {
+      // 色あせは、ピースの中だけにかける（まわりの紙の色は変えない）
+      var t = document.createElement('canvas');
+      t.width = Math.round(boxW * k);
+      t.height = Math.round(boxH * k);
+      var tg = t.getContext('2d');
+      tg.drawImage(img, 0, 0, W, fh, 0, 0, t.width, t.height);
+      agePixels(tg, 0, 0, t.width, t.height, age);
+      g.drawImage(t, 0, 0, boxW, boxH);
+      t.width = t.height = 0;
+    } else {
+      g.drawImage(img, 0, 0, W, fh, 0, 0, boxW, boxH);
+    }
     g.restore();
 
     // 文字は、ピースの左にそろえる
@@ -571,6 +584,7 @@
     $('save-result').hidden = true;
     $('reunion').hidden = true;
     $('assemble-canvas').classList.remove('developing');
+    showAge(a, -1, 0);
     $('wallpaper-save').hidden = true;
     $('letter-result').hidden = true;
     $('assemble-reset').hidden = false;
@@ -821,6 +835,7 @@
         : total + '枚のうち' + have + '枚がそろいました。ほかのピースは、あとから足せます。';
       $('assemble-status').textContent = msg + notesText(a);
       offerWallpaper(a, have, total, run);
+      showAge(a, have, total);
 
       // 全部そろった瞬間：インスタント写真が現像されるように、うすい色から本当の色へ
       if (have === total && !a.developed) { a.developed = true; develop($('assemble-canvas')); }
@@ -842,11 +857,58 @@
       }).catch(function () { /* 保存用の画像が作れないときは、ボタンを出さない */ });
     }
 
+    if (!a.developed) showAge(a, have, total);
     $('assemble-status').textContent = fresh.length ? 'ピースをはめています…' : '';
     requestAnimationFrame(frame);
   }
 
+  /* ---------- 年月で少し色あせる ----------
+     ピースを作った日から時間がたつほど、写真が少し黄ばんで、色がうすくなる。
+     全部そろうと develop() で本当の色に戻る。作って1か月までは変わらない */
+  function ageAmount(day) {
+    if (day === null || day === undefined) return 0;
+    var days = PC.dayNumber(new Date()) - day;
+    if (days < 30) return 0;
+    return Math.min(0.6, 0.05 + days / 365 * 0.11);
+  }
+
+  function ageFilter(k) {
+    if (!k) return '';
+    return 'sepia(' + k.toFixed(3) + ') saturate(' + (1 - k * 0.45).toFixed(3) + ') contrast(' +
+      (1 - k * 0.18).toFixed(3) + ') brightness(' + (1 + k * 0.06).toFixed(3) + ')';
+  }
+
+  // 組み立て中の画面に、色あせをかける。そろったら外す
+  function showAge(a, have, total) {
+    var f = have === total ? '' : ageFilter(ageAmount(a.day));
+    $('assemble-canvas').style.filter = f;
+    $('hand-board').style.filter = f;
+  }
+
+  // 保存する画像にも同じ色あせを焼きこむ（canvas の filter が使えないスマホもあるので、1点ずつ計算する）
+  function agePixels(g, x, y, w, h, k) {
+    if (!k) return;
+    x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y));
+    w = Math.min(g.canvas.width - x, Math.ceil(w)); h = Math.min(g.canvas.height - y, Math.ceil(h));
+    if (w <= 0 || h <= 0) return;
+    var im = g.getImageData(x, y, w, h), d = im.data;
+    var sat = 1 - k * 0.45, con = 1 - k * 0.18, bri = 1 + k * 0.06;
+    for (var i = 0; i < d.length; i += 4) {
+      var r = d[i], gr = d[i + 1], b = d[i + 2];
+      // sepia を k だけまぜる
+      var sr = r * 0.393 + gr * 0.769 + b * 0.189, sg = r * 0.349 + gr * 0.686 + b * 0.168, sb = r * 0.272 + gr * 0.534 + b * 0.131;
+      r += (sr - r) * k; gr += (sg - gr) * k; b += (sb - b) * k;
+      var l = r * 0.2126 + gr * 0.7152 + b * 0.0722;
+      r = l + (r - l) * sat; gr = l + (gr - l) * sat; b = l + (b - l) * sat;
+      d[i] = ((r - 128) * con + 128) * bri;
+      d[i + 1] = ((gr - 128) * con + 128) * bri;
+      d[i + 2] = ((b - 128) * con + 128) * bri;
+    }
+    g.putImageData(im, x, y);
+  }
+
   function develop(el) {
+    el.style.filter = '';
     el.classList.remove('developing');
     void el.offsetWidth;            // もう一度はじめから動かす
     el.classList.add('developing');
@@ -1300,8 +1362,60 @@
 
   $('solo-shuffle').addEventListener('click', function () { startSolo(state.solo.n); });
 
+  /* ---------- ホーム画面に置く ----------
+     何年か先に開くとき、URL を探さなくていいように */
+  var installEvent = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    installEvent = e;
+    renderHomeTip();
+  });
+  window.addEventListener('appinstalled', function () {
+    installEvent = null;
+    $('home-tip').hidden = true;
+  });
+
+  function renderHomeTip() {
+    var box = $('home-tip'), btn = $('home-install'), text = $('home-tip-text');
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+    var ua = navigator.userAgent;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    var android = /Android/.test(ua);
+    box.hidden = true;
+    btn.hidden = true;
+    if (standalone) return;
+    var lead = ['このページを', 'ホーム画面に置いておくと、', '集まる日に', 'すぐ開けます。'];
+    if (installEvent) {
+      btn.hidden = false;
+    } else if (ios) {
+      lead = lead.concat(['共有ボタンから', '「ホーム画面に追加」を', '選んでください。']);
+    } else if (android) {
+      lead = lead.concat(['右上のメニューから', '「ホーム画面に追加」を', '選んでください。']);
+    } else return;
+    // 変なところで折り返さないよう、意味のまとまりで分ける
+    text.textContent = '';
+    lead.forEach(function (t) {
+      var sp = document.createElement('span');
+      sp.className = 'nb';
+      sp.textContent = t;
+      text.appendChild(sp);
+    });
+    box.hidden = false;
+  }
+
+  $('home-install').addEventListener('click', function () {
+    if (!installEvent) return;
+    var e = installEvent;
+    installEvent = null;
+    e.prompt();
+    e.userChoice.then(function () { renderHomeTip(); }).catch(function () {});
+  });
+  renderHomeTip();
+
   // 動作確認用
   window.__omoide = { state: state, makePieces: makePieces, addPieces: addPieces, loadImage: loadImage,
+    ageAmount: ageAmount, buildWallpaper: buildWallpaper,
     boards: function () { return { hand: hand, solo: soloBoard }; },
     videos: function () { return { assemble: assembleVideo.file(), solo: soloVideo.file(), deal: dealVideo.file() }; } };
 })();
