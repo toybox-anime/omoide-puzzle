@@ -79,7 +79,7 @@ function toImage(canvas, quality, scale) {
   var shotOk = true;
   [2, 3, 4, 6, 8, 9, 12].forEach(function (n) {
     var cap = PC.letterCapacity(n);
-    [0, 3, cap - 1, cap].forEach(function (len) {
+    [0, 3, cap - 1, cap, cap + 5].forEach(function (len) {
       var s = PC.splitLetter('い'.repeat(len), n);
       var chunks = PC.addShot(s.chunks, s.length, n, 2675);
       var map = {};
@@ -106,9 +106,11 @@ function toImage(canvas, quality, scale) {
     var cs = cases[ci], cols = cs.people[0], rows = cs.people[1], total = cols * rows;
     var src = photo(cs.w, cs.h);
     var id = 1 + rand(0xfffffe), day = 9000 + rand(800), meetIn = ci % 2 ? 1 + rand(8000) : 0;
-    var text = 'また会おう'.repeat(5).slice(0, Math.min(20, PC.letterCapacity(total)));
+    // 3×2 は「いっぱいの1文字手前」（撮った日も入る）、4×3 は「いっぱい」（撮った日は入らない）
+    var textLen = ci === 2 ? PC.letterCapacity(total) - 1 : ci === 4 ? PC.letterCapacity(total) : Math.min(20, PC.letterCapacity(total));
+    var text = 'また会おう'.repeat(40).slice(0, textLen);
     var split = PC.splitLetter(text, total);
-    var shotAgo = ci % 3 !== 1 ? 1 + rand(9000) : 0;
+    var shotAgo = ci % 3 !== 1 || ci === 4 ? 1 + rand(9000) : 0;
     var chunks = PC.addShot(split.chunks, split.length, total, shotAgo);
     var sw = cs.w / cols, sh = cs.h / rows;
     var cellW = Math.round(Math.min(1080, Math.max(720, sw)));
@@ -134,7 +136,8 @@ function toImage(canvas, quality, scale) {
     }
     check(label + ' のピースを作って、そのまま・半分の大きさ・強い圧縮で読める', allOk, why);
     check(label + ' の手紙が、強く圧縮したピースからでも戻る', PC.joinLetter(split.length, map, total) === text);
-    check(label + ' の撮った日（' + (shotAgo || 'なし') + '）が読める', shotRead === shotAgo);
+    var shotExpect = PC.shotSlotFree(split.length, total) ? shotAgo : 0;
+    check(label + '（手紙' + text.length + '文字）の撮った日（' + (shotExpect || 'なし') + '）が読める', shotRead === shotExpect);
   }
 
   // 5. ジグソーの形：となり合う辺はかみ合う（同じ線の上で、片方の内はもう片方の外）
