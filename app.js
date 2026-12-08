@@ -726,6 +726,17 @@
     return (y ? y + '年' : '') + (m ? m + 'か月' : '') + 'ぶりに';
   }
 
+  // 「、」「。」の後ろでだけ折り返す（1文字だけ次の行に落ちないように）。改行でも区切れる
+  function setPhrases(el, text) {
+    el.textContent = '';
+    (text.match(/[^、。\n]+[、。]?/g) || []).forEach(function (t) {
+      var sp = document.createElement('span');
+      sp.className = 'nb';
+      sp.textContent = t;
+      el.appendChild(sp);
+    });
+  }
+
   function reunionText(a, have, total) {
     if (have < total) return null;
     if (a.day === null) return { title: 'そろいました', sub: total + '枚のピースで、写真が戻りました。' };
@@ -847,8 +858,8 @@
 
       var r = reunionText(a, have, total);
       if (r) {
-        $('reunion-title').textContent = r.title;
-        $('reunion-sub').textContent = r.sub;
+        setPhrases($('reunion-title'), r.title.replace(/(そろいました)/, '\n$1'));
+        setPhrases($('reunion-sub'), r.sub.replace(/(\d+日に)/, '$1\n'));
         $('reunion').hidden = false;
       }
       renderLetter(have, total);
