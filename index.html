@@ -23,7 +23,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="思い出パズル">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 <main>
@@ -146,6 +146,7 @@
     </div>
     <div class="photo-flip" id="photo-flip">
       <canvas id="assemble-canvas" class="result" hidden></canvas>
+      <canvas class="stamp" id="stamp" role="img" aria-label="集まった日の消印" hidden></canvas>
       <div class="photo-back" id="photo-back" aria-hidden="true" hidden>
         <p class="photo-back-heading" id="photo-back-heading">ピースを作った日の手紙</p>
         <p class="photo-back-text" id="photo-back-text"></p>
@@ -158,6 +159,15 @@
       <p id="letter-text"></p>
     </div>
     <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
+    <div class="now-box" id="now-box" hidden>
+      <p class="hint">みんなで今の写真を撮って選ぶと、あのときの写真と上下に並べた1枚になります。</p>
+      <label class="button file-button">
+        今日の写真と並べる
+        <input type="file" id="now-input" accept="image/*" hidden>
+      </label>
+      <canvas class="now-result" id="now-canvas" role="img" aria-label="あのときの写真と今の写真を並べたもの" hidden></canvas>
+      <button type="button" class="button" id="now-save" hidden>並べた写真を保存・送る</button>
+    </div>
     <button type="button" class="button" id="assemble-video-make" hidden>組み上がる動画を作る</button>
     <p class="status video-status" id="assemble-video-status" role="status"></p>
     <canvas id="assemble-video-canvas" class="video-canvas" role="img" aria-label="ピースがはまっていく動画を作っているところ" hidden></canvas>
@@ -186,7 +196,7 @@
 </footer>
 <script src="puzzle-code.js?v=13"></script>
 <script src="board.js?v=3"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 <script src="demo.js?v=19"></script>
 </body>
 </html>

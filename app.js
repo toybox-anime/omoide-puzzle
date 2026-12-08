@@ -585,6 +585,8 @@
     $('reunion').hidden = true;
     $('assemble-canvas').classList.remove('developing');
     resetFlip();
+    hideStamp();
+    resetNow();
     showAge(a, -1, 0);
     $('wallpaper-save').hidden = true;
     $('letter-result').hidden = true;
@@ -768,11 +770,161 @@
     g.restore();
     var r = reunionText(a, have, total);
     var dates = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + ' → ' + PC.dateLabel(new Date()) + '　' : '';
-    drawBand(g, f, f + h, c.width - f * 2, band,
+    var room = c.width - f * 2;
+    if (have === total) {
+      // そろった日の消印。写真のふちに少しかかるように押す
+      var sr = band * 0.4;
+      drawPostmark(g, c.width - f - sr * 1.05, f + h + band * 0.36, sr, new Date(), total);
+      room -= sr * 2.3;
+    }
+    drawBand(g, f, f + h, room, band,
       r ? r.title : total + '枚のうち' + have + '枚がそろいました',
       dates + '思い出パズル　' + PC.SITE);
     return c;
   }
+
+  /* ---------- 集まった日の消印 ----------
+     郵便の消印のような丸い印。まん中の帯に日付、上に「思い出パズル」、下に人数 */
+  function drawPostmark(g, cx, cy, r, date, people) {
+    var ink = 'rgba(30, 90, 76, 0.86)';
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-10 * Math.PI / 180);
+    g.strokeStyle = ink;
+    g.fillStyle = ink;
+    g.lineWidth = Math.max(2, r * 0.055);
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.stroke();
+    // まん中の帯の線（円の内側だけ）
+    var band = r * 0.3, half = Math.sqrt(r * r - band * band);
+    g.lineWidth = Math.max(1.5, r * 0.04);
+    g.beginPath();
+    g.moveTo(-half, -band); g.lineTo(half, -band);
+    g.moveTo(-half, band); g.lineTo(half, band);
+    g.stroke();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    var y = String(date.getFullYear()).slice(2);
+    var label = y + '.' + ('0' + (date.getMonth() + 1)).slice(-2) + '.' + ('0' + date.getDate()).slice(-2);
+    g.font = 'bold ' + Math.round(r * 0.36) + 'px ' + FONT;
+    fitText(g, label, half * 1.8, 0, 0);
+    g.font = 'bold ' + Math.round(r * 0.2) + 'px ' + FONT;
+    fitText(g, '思い出パズル', r * 1.3, 0, -r * 0.6);
+    g.font = Math.round(r * 0.2) + 'px ' + FONT;
+    fitText(g, people + '人そろった日', r * 1.3, 0, r * 0.6);
+    g.restore();
+  }
+
+  // 横はばに入りきらないときだけ、横にちぢめて書く
+  function fitText(g, text, max, x, y) {
+    var w = g.measureText(text).width;
+    if (w <= max) { g.fillText(text, x, y); return; }
+    g.save();
+    g.translate(x, y);
+    g.scale(max / w, 1);
+    g.fillText(text, 0, 0);
+    g.restore();
+  }
+
+  // 画面の写真の右下に、消印をぽんと押す
+  function showStamp(a, total, run) {
+    var el = $('stamp');
+    var size = 360;
+    el.width = el.height = size;
+    var g = el.getContext('2d');
+    g.clearRect(0, 0, size, size);
+    drawPostmark(g, size / 2, size / 2, size * 0.46, new Date(), total);
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { el.hidden = false; return; }
+    // 浮かび上がる演出が終わるころに押す
+    setTimeout(function () {
+      if (run !== a.run || state.assemble !== a) return;
+      el.hidden = false;
+      el.classList.remove('pressing');
+      void el.offsetWidth;
+      el.classList.add('pressing');
+      if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e) { /* なくてもよい */ } }
+    }, 2700);
+  }
+
+  function hideStamp() {
+    $('stamp').hidden = true;
+    $('stamp').classList.remove('pressing');
+  }
+
+  /* ---------- 昔と今を並べる ----------
+     そろった写真（あのとき）の下に、今日撮った写真を同じ形に切って並べる */
+  var nowFile = null;
+  function resetNow() {
+    $('now-box').hidden = true;
+    $('now-canvas').hidden = true;
+    $('now-save').hidden = true;
+    $('now-input').value = '';
+    nowFile = null;
+  }
+
+  function buildThenNow(a, thenCanvas, nowImg) {
+    var W = 1080, f = Math.round(W * FRAME), inner = W - f * 2;
+    var ratio = thenCanvas.height / thenCanvas.width;
+    var ph = Math.round(inner * ratio);
+    var lab = Math.round(W * 0.075);
+    var band = Math.round(Math.max(W * BAND, 140));
+    var c = document.createElement('canvas');
+    c.width = W;
+    c.height = f + ph + lab + ph + band;
+    var g = c.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(thenCanvas, f, f, inner, ph);
+    // 今の写真は、あのときと同じ形にまん中で切る
+    var nw = nowImg.naturalWidth, nh = nowImg.naturalHeight;
+    var sw = nw, sh = nw * ratio;
+    if (sh > nh) { sh = nh; sw = nh / ratio; }
+    var top2 = f + ph + lab;
+    g.drawImage(nowImg, (nw - sw) / 2, (nh - sh) / 2, sw, sh, f, top2, inner, ph);
+    // それぞれの写真の下に日付
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#595959';
+    g.font = Math.round(lab * 0.42) + 'px ' + FONT;
+    var thenLabel = a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　あのとき' : 'あのとき';
+    g.fillText(thenLabel, f, f + ph + lab / 2);
+    var total = a.cols * a.rows;
+    var r = reunionText(a, total, total);
+    var sr = band * 0.4;
+    drawPostmark(g, W - f - sr * 1.05, top2 + ph + band * 0.36, sr, new Date(), total);
+    drawBand(g, f, top2 + ph, inner - sr * 2.3, band, r ? r.title : 'そろいました',
+      PC.dateLabel(new Date()) + '　今　思い出パズル　' + PC.SITE);
+    return c;
+  }
+
+  $('now-input').addEventListener('change', function () {
+    var a = state.assemble;
+    var file = this.files && this.files[0];
+    if (!a || !file) return;
+    loadImage(file).then(function (img) {
+      if (state.assemble !== a) return;
+      var c = buildThenNow(a, $('assemble-canvas'), img);
+      var view = $('now-canvas');
+      view.width = c.width;
+      view.height = c.height;
+      view.getContext('2d').drawImage(c, 0, 0);
+      view.hidden = false;
+      return toBlob(c, 'image/jpeg', 0.92).then(function (blob) {
+        c.width = c.height = 0;
+        if (state.assemble !== a) return;
+        nowFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '-then-now.jpg', { type: 'image/jpeg' });
+        $('now-save').hidden = false;
+      });
+    }).catch(function () {
+      alert('写真を読めませんでした。別の写真で試してください。');
+    });
+  });
+
+  $('now-save').addEventListener('click', function () {
+    if (nowFile) saveFiles([nowFile]);
+  });
 
   // 白いフチの下の帯に、ひとことと小さな1行を書く。文字の左は写真の左にそろえる
   function drawBand(g, x, top, room, band, title, line) {
@@ -854,6 +1006,7 @@
         a.developed = true;
         develop($('assemble-canvas'));
         closeSeams(a, canvas, cw, ch, run);
+        showStamp(a, total, run);
       }
 
       var r = reunionText(a, have, total);
@@ -870,7 +1023,7 @@
         state.resultFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '.jpg', { type: 'image/jpeg' });
         $('save-result').hidden = false;
         // そろったら、組み上がっていく動画も作れる（作れるスマホだけ）
-        if (have === total) assembleVideo.offer();
+        if (have === total) { assembleVideo.offer(); $('now-box').hidden = false; }
       }).catch(function () { /* 保存用の画像が作れないときは、ボタンを出さない */ });
     }
 
@@ -1026,7 +1179,7 @@
     setTimeout(function () {
       if (run !== a.run || state.assemble !== a) return;
       setFlipped(true);
-    }, 3800);
+    }, 4600);
   }
 
   $('flip-button').addEventListener('click', function () {
@@ -1049,6 +1202,8 @@
     $('assemble-canvas').hidden = true;
     $('letter-result').hidden = true;
     resetFlip();
+    hideStamp();
+    resetNow();
     $('reunion').hidden = true;
     $('save-result').hidden = true;
     this.hidden = true;

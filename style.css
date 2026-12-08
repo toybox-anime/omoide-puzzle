@@ -664,7 +664,40 @@ main { overflow-x: hidden; overflow-x: clip; }
 }
 #flip-button { display: block; margin: -8px 0 20px; }
 
+/* 集まった日の消印（写真の右下、白いフチの上） */
+.stamp {
+  position: absolute;
+  right: 3%;
+  bottom: 20px;
+  width: 24%;
+  height: auto;
+  transform: rotate(-10deg);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transition: transform 0.9s ease-in-out;
+  pointer-events: none;
+}
+.stamp.pressing { animation: press 0.32s ease-out backwards; }
+@keyframes press {
+  from { opacity: 0; transform: rotate(-10deg) scale(1.35); }
+  to { opacity: 1; transform: rotate(-10deg) scale(1); }
+}
+.photo-flip.flipped .stamp { transform: rotateY(180deg) rotate(-10deg); }
+
+/* 昔と今を並べる */
+.now-box { margin: 8px 0 20px; }
+.now-box .hint { margin: 0 0 12px; }
+.now-result {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 16px 0 12px;
+  border: 1px solid var(--line);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .photo-flip .result,
   .photo-back { transition: none; }
+  .stamp { transition: none; }
+  .stamp.pressing { animation: none; }
 }
