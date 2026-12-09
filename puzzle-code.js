@@ -14,7 +14,7 @@
 (function () {
   'use strict';
 
-  var SITE = 'toybox-anime.github.io/omoide-puzzle';
+  var SITE = 'puzzle.nano-toy-lab.com';
   var CELLS = 32;                 // 1段のマスの数（版1・版2 共通。実機の LINE で確かめた大きさ）
   var DAY0 = Date.UTC(2000, 0, 1);
 
