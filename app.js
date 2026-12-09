@@ -576,7 +576,7 @@
     var text = [
       'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//omoide-puzzle//JA', 'CALSCALE:GREGORIAN',
       'BEGIN:VEVENT',
-      'UID:omoide-' + PC.idLabel(id) + '-' + ymd(start) + '@toybox-anime.github.io',
+      'UID:omoide-' + PC.idLabel(id) + '-' + ymd(start) + '@toybox-anime.github.io',   // 予定の見分け用の名前。アドレスが変わっても同じにしておく（前に入れた予定と重ならないように）
       'DTSTAMP:' + stamp,
       'DTSTART;VALUE=DATE:' + ymd(start),
       'DTEND;VALUE=DATE:' + ymd(end),
