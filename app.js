@@ -1276,7 +1276,9 @@
       box.hidden = true;
       $('photo-back-heading').textContent = a.day !== null
         ? PC.dateLabel(PC.dayToDate(a.day)) + '　ピースを作った日の手紙' : 'ピースを作った日の手紙';
-      $('photo-back-text').textContent = text;
+      // 1文字ずつ出している途中でも、中身が同じなら書き直さない
+      if ($('photo-back-text').textContent !== text) $('photo-back-text').textContent = text;
+      offerLetterPaper(a, text);
     } else {
       $('letter-heading').textContent = '手紙が入っています';
       $('letter-text').textContent = '全員のピースがそろうと読めます。あと' + (total - have) + '枚です。';
@@ -1334,6 +1336,7 @@
   /* ---------- 写真が裏返って手紙 ----------
      手紙が入っていたら、そろって色が戻ったあと、写真がくるっと裏返る */
   function setFlipped(on) {
+    if (on && state.assemble) typeLetter(state.assemble);
     var box = $('photo-flip');
     box.classList.toggle('flipped', on);
     $('photo-back').setAttribute('aria-hidden', on ? 'false' : 'true');
@@ -1346,7 +1349,115 @@
     $('photo-back').hidden = true;
     $('photo-back-text').textContent = '';
     $('flip-button').hidden = true;
+    $('letter-save').hidden = true;
+    letterFile = null;
+    letterFileText = '';
   }
+
+  /* ---------- 手紙が1文字ずつ出てくる ----------
+     はじめて裏返ったとき、書いているように1文字ずつ見せる。
+     文字は最初から全部ならべて、見えなくしておくだけ（並びが動かない・読み上げでは最初から全部読める） */
+  function typeLetter(a) {
+    var p = $('photo-back-text');
+    var text = p.textContent;
+    if (!text || a.letterTyped) return;
+    a.letterTyped = true;
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    var chars = Array.from(text);
+    p.textContent = '';
+    var spans = chars.map(function (ch) {
+      var s = document.createElement('span');
+      s.className = 'ink';
+      s.textContent = ch;
+      p.appendChild(s);
+      return s;
+    });
+    var gap = Math.max(35, Math.min(110, 5000 / chars.length));   // 長い手紙でも5秒ほどで書き終わる
+    var i = 0;
+    (function next() {
+      if (spans[i].parentNode !== p) return;   // やり直したとき
+      spans[i].classList.add('on');
+      i++;
+      if (i < spans.length) setTimeout(next, '、。！？\n'.indexOf(chars[i - 1]) >= 0 ? gap * 4 : gap);
+    })();
+  }
+
+  /* ---------- 手紙を便せんの画像で保存 ----------
+     そろって読めた手紙を、線の入った便せんの1枚にする。共有は押した直後でないと動かないので、先に作っておく */
+  var letterFile = null, letterFileText = '';
+
+  function wrapLetter(g, text, max) {
+    var out = [];
+    text.split('\n').forEach(function (para) {
+      var line = '';
+      Array.from(para).forEach(function (ch) {
+        // 句読点や閉じかっこは、行の頭に来ないように前の行に残す
+        if (line && g.measureText(line + ch).width > max && '、。，．！？」』）'.indexOf(ch) < 0) {
+          out.push(line);
+          line = ch;
+        } else {
+          line += ch;
+        }
+      });
+      out.push(line);
+    });
+    return out;
+  }
+
+  function buildLetterPaper(a, text) {
+    var W = 1080, pad = 96, size = 44, lh = 84, head = 190, foot = 160;
+    var c = document.createElement('canvas');
+    var g = c.getContext('2d');
+    g.font = size + 'px ' + FONT;
+    var lines = wrapLetter(g, text, W - pad * 2);
+    var rows = Math.max(6, lines.length + 1);
+    c.width = W;
+    c.height = head + rows * lh + foot;
+    g = c.getContext('2d');
+    g.fillStyle = '#fbf8f1';
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = '#ddd5c4';
+    g.lineWidth = 2;
+    for (var k = 1; k <= rows; k++) {
+      var ry = head + k * lh + 0.5;
+      g.beginPath();
+      g.moveTo(pad, ry);
+      g.lineTo(W - pad, ry);
+      g.stroke();
+    }
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#595959';
+    g.font = '30px ' + FONT;
+    g.fillText((a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　' : '') + 'ピースを作った日の手紙', pad, 120);
+    g.fillStyle = '#1a1a1a';
+    g.font = size + 'px ' + FONT;
+    lines.forEach(function (t, j) { g.fillText(t, pad, head + (j + 1) * lh - 20); });
+    g.fillStyle = '#595959';
+    g.font = '26px ' + FONT;
+    fitText(g, PC.dateLabel(new Date()) + 'にそろいました　No. ' + PC.idLabel(a.id) + '　思い出パズル　' + PC.SITE,
+      W - pad * 2, pad, c.height - 70);
+    return c;
+  }
+
+  function offerLetterPaper(a, text) {
+    if (letterFileText === text) return;
+    letterFileText = text;
+    letterFile = null;
+    $('letter-save').hidden = true;
+    var c = buildLetterPaper(a, text);
+    toBlob(c, 'image/jpeg', 0.92).then(function (blob) {
+      c.width = c.height = 0;
+      if (state.assemble !== a || letterFileText !== text) return;
+      letterFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(a.id) + '-letter.jpg', { type: 'image/jpeg' });
+      $('letter-save').hidden = false;
+    }).catch(function () { /* 作れなかったときは、ボタンを出さないだけ */ });
+  }
+
+  $('letter-save').addEventListener('click', function () {
+    if (letterFile) saveFiles([letterFile]);
+  });
 
   function offerFlip(a, have, total, run) {
     if (have !== total || !a.letterLength || !$('photo-back-text').textContent) { resetFlip(); return; }
