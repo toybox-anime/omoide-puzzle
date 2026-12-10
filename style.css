@@ -304,6 +304,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 #auto-place { display: flex; margin-bottom: 20px; }
 #save-sheet { display: flex; margin: 4px 0 8px; text-align: left; }
+/* 集まった場で、ほかの人のスマホにも組み立ての画面を開いてもらうQRコード */
+#qr-toggle { display: flex; margin: 8px 0 4px; text-align: left; }
+.qr-box { margin: 4px 0 16px; }
+.qr-box img { display: block; width: 180px; height: 180px; border: 1px solid var(--line); }
+.qr-box .hint { margin: 8px 0 0; }
 
 /* 組み上がる動画（作っているあいだだけ見せる） */
 .video-canvas {
