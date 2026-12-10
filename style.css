@@ -123,7 +123,7 @@ p { margin: 0 0 16px; }
 .button:focus-visible,
 .text-button:focus-visible,
 .back:focus-visible,
-.file-button:focus-within,
+.file-button:has(input:focus-visible),
 .hand-board:focus-visible,
 .choice:focus-within {
   /* キーボードで動かしたときの枠。紙の色の上でもはっきり見える濃い色にする */
