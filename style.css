@@ -676,6 +676,9 @@ main { overflow-x: hidden; overflow-x: clip; }
   white-space: pre-wrap;
 }
 #flip-button { display: block; margin: -8px 0 20px; }
+/* 手紙が1文字ずつ出てくる（はじめは見えないだけで、場所はとってある） */
+.photo-back-text .ink { opacity: 0; transition: opacity 0.25s ease-out; }
+.photo-back-text .ink.on { opacity: 1; }
 
 /* 集まった日の消印（写真の右下、白いフチの上） */
 .stamp {
@@ -713,4 +716,5 @@ main { overflow-x: hidden; overflow-x: clip; }
   .photo-back { transition: none; }
   .stamp { transition: none; }
   .stamp.pressing { animation: none; }
+  .photo-back-text .ink { opacity: 1; transition: none; }
 }
