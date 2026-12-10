@@ -4,6 +4,8 @@
   --line: #d9d9d9;
   --paper: #f5f0e6;  /* 古いアルバムの紙のような生成り */
   --paper-deep: #ebe4d6;
+  /* 紙の目：目をこらすと分かるくらいの、うすいざらつき */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.18 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --main: #1e5a4c;
   --main-press: #164439;
   --on-main: #ffffff;     /* メインの色の上の文字 */
@@ -19,6 +21,7 @@
     --line: #3a4843;
     --paper: #121c19;
     --paper-deep: #1b2925;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.9 0 0 0 0 0.85 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     --main: #7cc4ae;
     --main-press: #5fae96;
     --on-main: #10201b;
@@ -33,7 +36,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--paper) var(--grain);
   color: var(--ink);
   font-family: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
   font-size: 16px;
@@ -585,7 +588,7 @@ main { overflow-x: hidden; overflow-x: clip; }
   border-radius: 50%;
 }
 
-.piece-button::before { left: -13px; background: var(--paper); }   /* 凹 */
+.piece-button::before { left: -13px; background: var(--paper) var(--grain); }   /* 凹 */
 .piece-button::after { right: -12px; background: var(--main); }    /* 凸 */
 .piece-button:active { transform: translateX(4px); }
 .piece-button:active::after { background: var(--main-press); }
