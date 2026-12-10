@@ -38,6 +38,11 @@
   }
 
   history.replaceState({ screen: 'top' }, '');
+  // QRコードから来たとき（…/#assemble）は、組み立ての画面から始める。戻るとはじめの画面
+  if (location.hash === '#assemble') {
+    history.replaceState({ screen: 'top' }, '', location.pathname + location.search);
+    setTimeout(function () { show('assemble'); }, 0);
+  }
   window.addEventListener('popstate', function (e) {
     var name = (e.state && e.state.screen) || 'top';
     // 開き直したあとは写真やピースが残っていないので、はじめの画面にする
@@ -664,6 +669,12 @@
       });
     }).catch(function () { /* 作れなかったときは、ボタンを出さないだけ */ });
   }
+
+  $('qr-toggle').addEventListener('click', function () {
+    var box = $('qr-box');
+    box.hidden = !box.hidden;
+    this.setAttribute('aria-expanded', String(!box.hidden));
+  });
 
   $('save-sheet').addEventListener('click', function () {
     if (sheetFile) saveFiles([sheetFile]);
