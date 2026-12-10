@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /test/
+
+Sitemap: https://puzzle.nano-toy-lab.com/sitemap.xml
