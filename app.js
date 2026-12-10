@@ -813,7 +813,26 @@
   $('auto-place').addEventListener('click', function () {
     var a = state.assemble;
     if (!a) return;
-    Object.keys(a.pieces).forEach(function (i) { a.placed[i] = true; });
+    var keys = Object.keys(a.pieces);
+    var todo = keys.filter(function (i) { return !a.placed[i]; });
+    // 全員のピースがそろっているときは、最後の1枚だけ残して、自分の指ではめてもらう
+    if (keys.length === a.cols * a.rows && todo.length > 1) {
+      var last = todo[todo.length - 1];
+      todo.forEach(function (i) { if (i !== last) { a.placed[i] = true; a.shown[i] = true; } });
+      stopHand();
+      startHand();
+      var st = $('assemble-status');
+      st.textContent = '';
+      ['最後の1枚は、', '自分の指ではめてください。'].forEach(function (t) {
+        var sp = document.createElement('span');
+        sp.className = 'nb';
+        sp.textContent = t;
+        st.appendChild(sp);
+      });
+      st.appendChild(document.createTextNode(notesText(a)));
+      return;
+    }
+    keys.forEach(function (i) { a.placed[i] = true; });
     stopHand();
     renderAssembled();
   });
