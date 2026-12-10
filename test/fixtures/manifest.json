@@ -127,5 +127,25 @@
   "rows": 2,
   "fragHeight": 384,
   "shot": 2675
+ },
+ {
+  "file": "v3-6p-letter-5.jpg",
+  "version": 3,
+  "id": 15459766,
+  "index": 4,
+  "cols": 3,
+  "rows": 2,
+  "fragHeight": 1037,
+  "day": 9840
+ },
+ {
+  "file": "v3-6p-letter-5-small.jpg",
+  "version": 3,
+  "id": 15459766,
+  "index": 4,
+  "cols": 3,
+  "rows": 2,
+  "fragHeight": 519,
+  "day": 9840
  }
 ]

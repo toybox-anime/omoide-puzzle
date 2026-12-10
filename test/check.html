@@ -19,7 +19,7 @@ function checkShape(img, info, file) {
   g.drawImage(img, 0, 0);
   var bad = 0, n = 0;
   // 4つの辺で、凸凹のところ（真ん中）と、まっすぐなところ（1/4）の内と外を見る。
-  // 内なら写真、外なら白のはず（線のすぐ外の、写真をのばした所はさける）
+  // 内なら写真、外なら紙のはず（線のすぐ外の、写真をのばした所はさける）
   var start = [[geo.M, geo.M], [geo.M + geo.cw, geo.M], [geo.M + geo.cw, geo.M + geo.ch], [geo.M, geo.M + geo.ch]];
   var along = [[1, 0], [0, 1], [-1, 0], [0, -1]];
   var out = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -37,7 +37,9 @@ function checkShape(img, info, file) {
       var x = pt[0], y = pt[1];
       var inside = g.isPointInPath(path, x, y);
       var d = g.getImageData(Math.round(x), Math.round(y), 1, 1).data;
-      var white = d[0] > 235 && d[1] > 235 && d[2] > 235;
+      // 外は紙（白。手紙のあるピースは、裏から透けた薄い線もある）。薄くて色のない所を紙とみる
+      var lo = Math.min(d[0], d[1], d[2]), hi = Math.max(d[0], d[1], d[2]);
+      var white = lo > 195 && hi - lo < 30;
       n++;
       if (inside === white) bad++;
     }
