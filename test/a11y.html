@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="robots" content="noindex"><title>思い出パズル：キーボード・読み上げ・押しやすさの自動確認</title></head>
+<body>
+<h1>キーボード・読み上げ・押しやすさの自動確認</h1>
+<p>サイトを中に開いて、キーボードで届くか、画面が変わったとき読み上げの位置が移るか、ボタンの大きさ、文字の濃さを確かめます。全部 OK でなければ出さないこと。</p>
+<pre id="out">確かめています…</pre>
+<iframe id="site" src="../index.html?a11y" style="width:375px;height:700px;border:1px solid #ccc"></iframe>
+<canvas id="board" tabindex="0" style="display:block"></canvas>
+<script src="../board.js?v=4"></script>
+<script>
+var out = [], bad = 0;
+function check(name, ok, detail) {
+  if (!ok) bad++;
+  out.push((ok ? 'OK  ' : 'NG  ') + name + (ok || !detail ? '' : '  ' + detail));
+}
+function lum(rgb) {
+  var c = rgb.match(/\d+(\.\d+)?/g).slice(0, 3).map(function (v) {
+    v = v / 255;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function contrast(a, b) {
+  var x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+function siteChecks() {
+  var w = $site.contentWindow, d = $site.contentDocument;
+  var css = function (el) { return w.getComputedStyle(el); };
+
+  // 1. 写真・ピースを選ぶ入力に、キーボード（Tab）で届く
+  ['photo-input', 'piece-input', 'now-input'].forEach(function (id) {
+    var el = d.getElementById(id);
+    var ok = el && !el.hidden && el.tabIndex >= 0 && css(el).display !== 'none' && css(el).visibility !== 'hidden';
+    check('#' + id + ' にキーボードで届く', ok);
+  });
+
+  // 2. 盤にキーボードで届き、使い方が読み上げられる
+  ['hand-board', 'solo-board'].forEach(function (id) {
+    var el = d.getElementById(id);
+    check('#' + id + ' にキーボードで届く', el && el.tabIndex === 0);
+    check('#' + id + ' の説明に Enter キーのことがある', el && /Enter/.test(el.getAttribute('aria-label') || ''));
+  });
+  var live = d.getElementById('board-live');
+  check('はまったことを知らせる読み上げの場所がある', live && live.getAttribute('aria-live') === 'polite');
+
+  // 3. 文字だけのボタンも、指で押せる高さ（44px 以上）
+  [['.text-button', 44], ['.button', 44], ['.back', 44]].forEach(function (t) {
+    var el = d.querySelector(t[0]);
+    var h = el ? parseFloat(css(el).minHeight) : 0;
+    check(t[0] + ' の高さが ' + t[1] + 'px 以上', h >= t[1], 'min-height ' + h);
+  });
+
+  // 4. キーボードの枠が、紙の色の上で見える（3:1 以上）
+  // 枠は文字色（--ink）で描く
+  var paper = css(d.body).backgroundColor;
+  var ink = css(d.body).color;
+  check('キーボードの枠の濃さ（紙の色と ' + contrast(ink, paper).toFixed(1) + ':1）', contrast(ink, paper) >= 3);
+
+  // 5. 見本の日付（フィルムの日付）が、一番明るいピースの上でも読める
+  var st = d.getElementById('demo-stamp');
+  var tile = css(d.querySelector('.demo-tile:nth-child(6)')).getPropertyValue('--tile').trim();
+  var tmp = d.createElement('span');
+  tmp.style.color = tile;
+  d.body.appendChild(tmp);
+  var tileRgb = css(tmp).color;
+  tmp.remove();
+  var cr = contrast(css(st).color, tileRgb);
+  var size = parseFloat(css(st).fontSize), bold = parseInt(css(st).fontWeight, 10) >= 700;
+  var large = size >= 24 || (bold && size >= 18.66);
+  check('見本の日付の濃さ（' + cr.toFixed(1) + ':1、' + size + 'px）', cr >= (large ? 3 : 4.5));
+
+  // 6. 画面が変わったとき、読み上げの位置が新しい画面の見出しへ移る
+  d.querySelector('[data-go="assemble"]').click();
+  var h = d.querySelector('#screen-assemble h1');
+  check('組み立ての画面に移ると、見出しに読み上げの位置が移る', d.activeElement === h);
+  d.querySelector('#screen-assemble [data-go="top"]').click();
+  check('もどると、はじめの画面の見出しに移る', d.activeElement === d.querySelector('#screen-top h1'));
+}
+
+// 7. 盤：キーボードの Enter で1枚ずつはまり、最後にそろう
+function boardChecks() {
+  return new Promise(function (resolve) {
+    var placedN = 0, doneN = 0;
+    var c = document.getElementById('board');
+    var b = window.PuzzleBoard.create(c, {
+      cols: 2, rows: 2, cellW: 100, cellH: 100, M: 0,
+      pathFor: function () { var p = new Path2D(); p.rect(0, 0, 100, 100); return p; },
+      paint: function (i, g) { g.fillStyle = '#' + (3 + i) + '9' + (5 + i); g.fillRect(0, 0, 100, 100); },
+      pieces: [0, 1, 2, 3],
+      onPlace: function () { placedN++; },
+      onDone: function () { doneN++; }
+    });
+    c.focus();
+    check('盤にフォーカスが当たる', document.activeElement === c);
+    for (var k = 0; k < 4; k++) c.dispatchEvent(new KeyboardEvent('keydown', { key: k % 2 ? ' ' : 'Enter', bubbles: true, cancelable: true }));
+    check('Enter とスペースで4枚ともはまる', placedN === 4 && b.left() === 0, 'はまった ' + placedN + ' 枚');
+    c.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    setTimeout(function () {
+      check('最後の1枚のあと、そろった合図が1回だけ来る', doneN === 1 && b.isDone(), 'done ' + doneN);
+      b.destroy();
+      resolve();
+    }, 600);
+  });
+}
+
+var $site = document.getElementById('site');
+$site.addEventListener('load', function () {
+  wait(800).then(function () {
+    try { siteChecks(); } catch (e) { check('サイトの確認が最後まで動く', false, e.message); }
+    return boardChecks();
+  }).then(function () {
+    out.push('', bad ? 'NG が ' + bad + ' 個あります' : '全部 OK');
+    document.getElementById('out').textContent = out.join('\n');
+    document.title = (bad ? 'NG ' : 'OK ') + document.title;
+  });
+});
+</script>
+</body>
+</html>
