@@ -98,7 +98,7 @@ p { margin: 0 0 16px; }
   padding: 12px 16px;
   border: 1px solid var(--main);
   border-radius: 8px;
-  background: var(--paper);
+  background: transparent;   /* 紙の目が透けて見えるように */
   color: var(--main);
   font: inherit;
   font-weight: 700;
