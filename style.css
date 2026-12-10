@@ -123,6 +123,8 @@ p { margin: 0 0 16px; }
 .button:focus-visible,
 .text-button:focus-visible,
 .back:focus-visible,
+.file-button:has(input:focus-visible),
+.hand-board:focus-visible,
 .choice:focus-within {
   /* キーボードで動かしたときの枠。紙の色の上でもはっきり見える濃い色にする */
   outline: 3px solid var(--ink);
@@ -130,6 +132,10 @@ p { margin: 0 0 16px; }
 }
 
 .file-button { position: relative; }
+/* 写真を選ぶ入力は、見えなくしてもキーボードで届くように残す（Tab で止まり、Enter で開く） */
+.file-button input { top: 0; left: 0; }
+/* 画面が変わったとき、読み上げの位置を見出しに移す。見出しに枠は出さない */
+h1[tabindex="-1"]:focus { outline: none; }
 
 .text-button {
   /* 文字だけのボタンも、指で押しやすい高さ（44px）にする */
@@ -529,9 +535,10 @@ textarea:focus,
   right: 3.5%;
   bottom: 4%;
   z-index: 3;
-  color: #f08a24;
+  /* 一番明るいピース（#6bbaa8）の上でも読める濃さ（3.6:1）。太字19px以上なので大きな文字の基準（3:1）を満たす */
+  color: #8a3300;
   font-family: "Courier New", ui-monospace, monospace;
-  font-size: clamp(14px, 4.4vw, 22px);
+  font-size: clamp(19px, 5vw, 24px);
   font-weight: 700;
   letter-spacing: 0.08em;
   opacity: 0;

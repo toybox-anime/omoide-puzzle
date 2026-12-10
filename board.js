@@ -296,26 +296,39 @@
       p.tray = p.y * s > boardH;
       var t = target(p.i);
       var near = Math.hypot(p.x - t.x, p.y - t.y) < Math.min(opts.cellW, opts.cellH) * SNAP;
-      if (e.type === 'pointerup' && near) {
-        loose.splice(loose.indexOf(p), 1);
-        placed[p.i] = true;
-        if (!reduce) popAt[p.i] = performance.now();
-        // 手に「カチッ」と伝える（震えるスマホだけ。iPhone は震えない）
-        if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) { /* 使えない */ } }
-        knock();
-        if (opts.onPlace) opts.onPlace(p.i);
-        if (!loose.length) {
-          // 最後の1枚が「カチッ」とはまるのを見せてから、そろった画面にする
+      if (e.type === 'pointerup' && near) { snap(p); return; }
+      redraw();
+    }
+
+    // キーボードで遊ぶ人のために：Enter かスペースで、置き場のピースを1枚ずつはめる
+    function key(e) {
+      if (done || drag || !loose.length) return;
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      e.preventDefault();
+      wakeAudio();
+      snap(loose[loose.length - 1]);
+    }
+
+    // ピースを、はまる場所に置く（指で置いたときも、キーボードのときも同じ）
+    function snap(p) {
+      loose.splice(loose.indexOf(p), 1);
+      placed[p.i] = true;
+      if (!reduce) popAt[p.i] = performance.now();
+      // 手に「カチッ」と伝える（震えるスマホだけ。iPhone は震えない）
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch (err) { /* 使えない */ } }
+      knock();
+      if (opts.onPlace) opts.onPlace(p.i);
+      if (!loose.length) {
+        // 最後の1枚が「カチッ」とはまるのを見せてから、そろった画面にする
+        redraw();
+        setTimeout(function () {
+          if (dead) return;     // そのあいだに、やり直した
+          done = true;
+          layout();
           redraw();
-          setTimeout(function () {
-            if (dead) return;     // そのあいだに、やり直した
-            done = true;
-            layout();
-            redraw();
-            if (opts.onDone) opts.onDone();
-          }, reduce ? 0 : POP + 60);
-          return;
-        }
+          if (opts.onDone) opts.onDone();
+        }, reduce ? 0 : POP + 60);
+        return;
       }
       redraw();
     }
@@ -324,6 +337,7 @@
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('keydown', key);
 
     var resizeTimer = 0;
     function onResize() {
@@ -355,12 +369,14 @@
         });
       },
       isDone: function () { return done; },
+      left: function () { return loose.length; },
       destroy: function () {
         dead = true;
         canvas.removeEventListener('pointerdown', down);
         canvas.removeEventListener('pointermove', move);
         canvas.removeEventListener('pointerup', up);
         canvas.removeEventListener('pointercancel', up);
+        canvas.removeEventListener('keydown', key);
         window.removeEventListener('resize', onResize);
         Object.keys(sprites).forEach(function (k) { sprites[k].width = sprites[k].height = 0; });
         sprites = {};

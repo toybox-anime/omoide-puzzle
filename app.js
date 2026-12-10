@@ -27,6 +27,12 @@
     }
     if (!fromHistory) history.pushState({ screen: name }, '');
     window.scrollTo(0, 0);
+    // 読み上げの位置も、新しい画面の見出しへ移す（キーボードで使う人も、続きから進める）
+    var h = document.querySelector('#screen-' + name + ' h1');
+    if (h) {
+      h.setAttribute('tabindex', '-1');
+      try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); }
+    }
     if (name === 'make') drawSplit(false);   // 作ったあとに戻ってきたら、次に作る形を見せる
     if (name === 'assemble' && hand) hand.fit();
   }
@@ -857,9 +863,21 @@
       },
       pieces: todo,
       placed: a.placed,
-      onPlace: function (i) { a.placed[i] = true; a.shown[i] = true; },
-      onDone: function () { stopHand(); renderAssembled(); }
+      onPlace: function (i) { a.placed[i] = true; a.shown[i] = true; announcePlace(i, hand); },
+      onDone: function () {
+        // キーボードで遊んでいた人は、盤が消えても迷わないよう、画面の見出しへ戻す
+        var kb = document.activeElement === canvas;
+        stopHand();
+        renderAssembled();
+        if (kb) { var h = document.querySelector('#screen-assemble h1'); if (h) h.focus(); }
+      }
     });
+  }
+
+  // 読み上げを使う人に、はまったことと残りの枚数を伝える（画面には出さない）
+  function announcePlace(i, board) {
+    var left = board && board.left ? board.left() : 0;
+    $('board-live').textContent = (i + 1) + '枚目がはまりました。' + (left ? 'のこり' + left + '枚です。' : '');
   }
 
   function stopHand() {
@@ -2008,6 +2026,7 @@
         drawRegion(g, img, x, y, cellW + 2 * M, cellH + 2 * M);
       },
       pieces: all,
+      onPlace: function (i) { announcePlace(i, soloBoard); },
       onDone: function () {
         var sec = Math.max(1, Math.round((Date.now() - started) / 1000));
         var time = sec < 60 ? sec + '秒' : Math.floor(sec / 60) + '分' + (sec % 60 ? sec % 60 + '秒' : '');
