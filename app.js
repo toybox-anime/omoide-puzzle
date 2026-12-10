@@ -452,6 +452,7 @@
     files.forEach(function (file, i) {
       var li = document.createElement('li');
       li.style.setProperty('--i', i);   // 1枚ずつ、配るように順番に出す
+      li.style.setProperty('--tilt', ((i * 7) % 5 - 2) * 0.7 + 'deg');   // 置いたピースの小さな傾き（毎回同じ）
       var img = document.createElement('img');
       img.src = URL.createObjectURL(file);
       img.alt = (i + 1) + '枚目のピース';

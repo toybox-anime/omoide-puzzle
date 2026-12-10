@@ -241,20 +241,26 @@ p { margin: 0 0 16px; }
   gap: 24px 16px;
 }
 
-/* できたピースを、トランプを配るように1枚ずつ並べる */
+/* できたピースを、トランプを配るように1枚ずつ並べる。
+   まん中の手元から左右へ交互に配り、置いたピースは少しだけ傾いたまま残る */
 .piece-list li {
-  animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 110ms);
+  --from: 1;   /* 左の列は右（まん中）から来る */
+  animation: deal 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 140ms);
 }
+.piece-list li:nth-child(2n) { --from: -1; }
 
 @keyframes deal {
-  from { transform: translate(-30vw, -40px) rotate(-14deg) scale(0.6); opacity: 0; }
-  60% { opacity: 1; }
+  from { transform: translate(calc(var(--from) * 55%), -80px) rotate(calc(var(--from) * 16deg)) scale(0.7); opacity: 0; }
+  50% { opacity: 1; }
   to { transform: none; opacity: 1; }
 }
 
+.piece-list li img { transform: rotate(var(--tilt, 0deg)); }
+
 @media (prefers-reduced-motion: reduce) {
   .piece-list li { animation: none; }
+  .piece-list li img { transform: none; }
 }
 
 .piece-list img {
