@@ -710,8 +710,14 @@ main { overflow-x: hidden; overflow-x: clip; }
 .photo-flip.flipped .stamp { transform: rotateY(180deg) rotate(-10deg); }
 
 /* 昔と今を並べる */
-.now-box { margin: 8px 0 20px; }
-.now-box .hint { margin: 0 0 12px; }
+.now-box { margin: 0; }
+.now-box .hint { margin: 0 0 8px; font-size: 14px; }
+/* そろった画面：大きなボタンは「保存・送る」1つだけ。ほかは文字のボタンを縦に並べる */
+#save-result { margin: 4px 0 20px; }
+.more-actions { margin: 0 0 8px; }
+.more-actions > .text-button,
+.more-actions .now-box > .text-button { display: flex; }
+.more-actions .button { margin: 8px 0 12px; }
 .now-result {
   display: block;
   width: 100%;

@@ -163,26 +163,29 @@
       </div>
     </div>
     <button type="button" class="text-button" id="flip-button" hidden>写真の裏を見る</button>
-    <button type="button" class="button" id="letter-save" hidden>手紙を便せんにして保存・送る</button>
+    <!-- そろった画面でいちばん大事なのは、組み上がった写真を保存・送ること。ほかは下に文字のボタンで -->
+    <button type="button" class="button primary" id="save-result" hidden>組み上がった写真を保存・送る</button>
     <button type="button" class="button" id="wallpaper-save" hidden>このピースを、待ち受け用に保存する</button>
     <div class="letter-result" id="letter-result" hidden>
       <h2 id="letter-heading"></h2>
       <p id="letter-text"></p>
     </div>
-    <button type="button" class="button" id="save-result" hidden>組み上がった写真を保存・送る</button>
+    <div class="more-actions">
+    <button type="button" class="text-button" id="letter-save" hidden>手紙を便せんにして保存・送る</button>
     <div class="now-box" id="now-box" hidden>
-      <p class="hint">みんなで今の写真を撮って選ぶと、あのときの写真と上下に並べた1枚になります。</p>
-      <label class="button file-button">
+      <label class="text-button file-button">
         今日の写真と並べる
         <input type="file" id="now-input" accept="image/*" hidden>
       </label>
+      <p class="hint">みんなで今の写真を撮って選ぶと、あのときの写真と上下に並べた1枚になります。</p>
       <canvas class="now-result" id="now-canvas" role="img" aria-label="あのときの写真と今の写真を並べたもの" hidden></canvas>
       <button type="button" class="button" id="now-save" hidden>並べた写真を保存・送る</button>
     </div>
-    <button type="button" class="button" id="assemble-video-make" hidden>組み上がる動画を作る</button>
+    <button type="button" class="text-button" id="assemble-video-make" hidden>組み上がる動画を作る</button>
     <p class="status video-status" id="assemble-video-status" role="status"></p>
     <canvas id="assemble-video-canvas" class="video-canvas" role="img" aria-label="ピースがはまっていく動画を作っているところ" hidden></canvas>
     <button type="button" class="button" id="assemble-video-save" hidden>動画を保存・送る</button>
+    </div>
     <button type="button" class="text-button" id="assemble-reset" hidden>はじめからやり直す</button>
     <button type="button" class="button home" data-go="top">はじめの画面にもどる</button>
   </section>
