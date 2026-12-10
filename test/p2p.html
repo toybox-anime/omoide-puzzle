@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>思い出パズル：スマホ同士でピースを送るテスト</title>
+<style>
+  body { margin: 0; padding: 20px 16px 48px; background: #f5f0e6; color: #1a1a1a;
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; font-size: 16px; line-height: 1.75; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  p { margin: 0 0 12px; }
+  .hint { color: #595959; font-size: 14px; }
+  button, .file { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; margin: 8px 0;
+    border: 1px solid #1e5a4c; border-radius: 8px; background: transparent; color: #1e5a4c; font: inherit; font-weight: 700; cursor: pointer; }
+  button.primary { background: #1e5a4c; color: #fff; }
+  button:disabled { opacity: 0.5; }
+  canvas.qr { display: block; width: min(100%, 320px); height: auto; margin: 8px 0; border: 1px solid #d9d9d9; image-rendering: pixelated; }
+  video { display: block; width: 100%; max-width: 360px; margin: 8px 0; background: #000; }
+  .status { font-weight: 700; }
+  img.got { display: block; width: 60%; margin: 8px 0; border: 1px solid #d9d9d9; }
+  pre { white-space: pre-wrap; font-size: 12px; color: #595959; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>スマホ同士でピースを送るテスト</h1>
+<p class="hint">2台のスマホを、QRコードでつないで、ピースの画像を直接送れるか試すページです。写真やピースはサーバーを通りません。つなぐために、Google の公開サーバーにスマホのネット上の住所（IPアドレス）だけを問い合わせます。</p>
+
+<section id="start">
+  <h2>1台目（親）</h2>
+  <button type="button" class="primary" id="host">QRコードを出す</button>
+  <p class="hint">2台目のスマホは、このページを開かずに、ふつうのカメラで1台目のQRコードを読んでください。</p>
+</section>
+
+<section id="host-box" hidden>
+  <h2>1. 2台目のカメラで、このQRコードを読む</h2>
+  <canvas class="qr" id="offer-qr"></canvas>
+  <h2>2. 2台目に出たQRコードを、こちらで読む</h2>
+  <button type="button" class="primary" id="scan">2台目のQRコードを読む（カメラを使う）</button>
+  <video id="video" playsinline muted hidden></video>
+</section>
+
+<section id="guest-box" hidden>
+  <h2>このQRコードを、1台目に読んでもらう</h2>
+  <canvas class="qr" id="answer-qr"></canvas>
+</section>
+
+<section id="link-box" hidden>
+  <h2>つながりました</h2>
+  <p class="status" id="took"></p>
+  <label class="file">ピースの画像を選んで、相手に送る<input type="file" id="send-input" accept="image/*" hidden></label>
+  <p class="hint" id="sent"></p>
+  <div id="got-box" hidden>
+    <h2>届いたピース</h2>
+    <img class="got" id="got-img" alt="届いたピース">
+    <p class="status" id="got-read"></p>
+    <button type="button" id="got-save">届いたピースを保存する</button>
+  </div>
+</section>
+
+<p class="status" id="status" role="status"></p>
+<pre id="log"></pre>
+
+<script src="../puzzle-code.js?v=17"></script>
+<script src="../qr.js?v=1"></script>
+<script src="../vendor/jsQR.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var ICE = [{ urls: 'stun:stun.l.google.com:19302' }];
+  var pc = null, dc = null, t0 = 0, gotFile = null;
+
+  function status(t) { $('status').textContent = t; }
+  function log(t) { $('log').textContent += t + '\n'; }
+
+  /* ---- つなぐための情報を短くする（QRコードに入るように） ----
+     必要なのは、合言葉（ufrag・pwd）、鍵の指紋、役割、つなぎ先の候補だけ */
+  function pack(sdp) {
+    var get = function (k) { var m = sdp.match(new RegExp('a=' + k + ':(.*)')); return m ? m[1].trim() : ''; };
+    var fp = get('fingerprint').split(' ')[1] || '';
+    var fpBytes = fp.split(':').map(function (h) { return parseInt(h, 16); });
+    var fp64 = btoa(String.fromCharCode.apply(null, fpBytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var setup = { actpass: 'p', active: 'a', passive: 's' }[get('setup')] || 'p';
+    var cands = [];
+    sdp.split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^a=candidate:\S+ (\d) (udp|UDP) \d+ (\S+) (\d+) typ (host|srflx)/);
+      if (!m || m[1] !== '1') return;
+      var key = m[5][0] + m[3] + ',' + m[4];
+      if (cands.indexOf(key) < 0) cands.push(key);
+    });
+    return ['1', get('ice-ufrag'), get('ice-pwd'), fp64, setup, cands.join('!')].join('~');   // 空白は使わない（URLに入れるため）
+  }
+
+  function unpack(s) {
+    if (/[\s]/.test(s)) throw new Error('bad');   // 改行などが入ったものは読まない
+    var p = s.split('~');
+    if (p[0] !== '1' || p.length < 6) throw new Error('bad');
+    var b = atob(p[3].replace(/-/g, '+').replace(/_/g, '/'));
+    var hex = [];
+    for (var i = 0; i < b.length; i++) hex.push(('0' + b.charCodeAt(i).toString(16).toUpperCase()).slice(-2));
+    var setup = { p: 'actpass', a: 'active', s: 'passive' }[p[4]];
+    var lines = [
+      'v=0', 'o=- 1 2 IN IP4 127.0.0.1', 's=-', 't=0 0', 'a=group:BUNDLE 0', 'a=msid-semantic: WMS',
+      'm=application 9 UDP/DTLS/SCTP webrtc-datachannel', 'c=IN IP4 0.0.0.0',
+      'a=ice-ufrag:' + p[1], 'a=ice-pwd:' + p[2], 'a=ice-options:trickle',
+      'a=fingerprint:sha-256 ' + hex.join(':'), 'a=setup:' + setup, 'a=mid:0',
+      'a=sctp-port:5000', 'a=max-message-size:262144'
+    ];
+    (p[5] ? p[5].split('!') : []).forEach(function (c, n) {
+      var type = c[0] === 'h' ? 'host' : 'srflx';
+      var rest = c.slice(1).split(',');
+      var prio = ((type === 'host' ? 126 : 100) << 24) + ((65535 - n) << 8) + 255;
+      var line = 'a=candidate:' + (n + 1) + ' 1 udp ' + (prio >>> 0) + ' ' + rest[0] + ' ' + rest[1] + ' typ ' + type;
+      if (type === 'srflx') line += ' raddr 0.0.0.0 rport 0';
+      lines.push(line);
+    });
+    lines.push('a=end-of-candidates');
+    return lines.join('\r\n') + '\r\n';
+  }
+
+  // 候補が集まるのを待つ（長くても4秒）
+  function gathered() {
+    return new Promise(function (ok) {
+      if (pc.iceGatheringState === 'complete') return ok();
+      var done = function () { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } };
+      var t = setTimeout(ok, 4000);
+      pc.addEventListener('icegatheringstatechange', done);
+    });
+  }
+
+  function newPc() {
+    pc = new RTCPeerConnection({ iceServers: ICE });
+    pc.addEventListener('connectionstatechange', function () {
+      log('つながり: ' + pc.connectionState);
+      if (pc.connectionState === 'failed') status('つながりませんでした。同じWi-Fiにつないで、もう一度試してください。');
+    });
+  }
+
+  function wire(channel) {
+    dc = channel;
+    dc.binaryType = 'arraybuffer';
+    var head = null, parts = [], got = 0;
+    dc.onopen = function () {
+      var sec = ((Date.now() - t0) / 1000).toFixed(1);
+      $('host-box').hidden = $('guest-box').hidden = $('start').hidden = true;
+      stopCamera();
+      $('link-box').hidden = false;
+      $('took').textContent = 'QRコードを出してから、つながるまで ' + sec + ' 秒';
+      status('');
+    };
+    dc.onmessage = function (e) {
+      if (typeof e.data === 'string') {
+        var msg = JSON.parse(e.data);
+        if (msg.t === 'head') { head = msg; parts = []; got = 0; status('受け取っています…'); }
+        if (msg.t === 'end') received(new Blob(parts, { type: head.type }), head.name);
+        return;
+      }
+      parts.push(e.data);
+      got += e.data.byteLength;
+      if (head) status('受け取っています… ' + Math.round(got / head.size * 100) + '%');
+    };
+  }
+
+  function received(blob, name) {
+    gotFile = new File([blob], name, { type: blob.type });
+    var url = URL.createObjectURL(blob);
+    $('got-img').src = url;
+    // 読むのは、画面に出していない画像で（組み立ての画面と同じ読み方）
+    var img = new Image();
+    img.onload = function () {
+      var info = PuzzleCode.readPiece(img);
+      $('got-read').textContent = info
+        ? 'ピースとして読めました（No. ' + PuzzleCode.idLabel(info.id) + '、' + (info.index + 1) + ' / ' + (info.cols * info.rows) + '）'
+        : 'ピースとしては読めませんでした';
+      status('');
+    };
+    img.src = url;
+    $('got-box').hidden = false;
+  }
+
+  $('got-save').addEventListener('click', function () {
+    if (!gotFile) return;
+    if (navigator.canShare && navigator.canShare({ files: [gotFile] })) {
+      navigator.share({ files: [gotFile] }).catch(function () {});
+    } else {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(gotFile);
+      a.download = gotFile.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  });
+
+  $('send-input').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    this.value = '';
+    if (!f || !dc || dc.readyState !== 'open') return;
+    dc.send(JSON.stringify({ t: 'head', name: f.name, size: f.size, type: f.type || 'image/jpeg' }));
+    f.arrayBuffer().then(function (buf) {
+      var CH = 16384, off = 0;
+      dc.bufferedAmountLowThreshold = 1 << 18;
+      (function pump() {
+        while (off < buf.byteLength) {
+          if (dc.bufferedAmount > (1 << 20)) { dc.onbufferedamountlow = function () { dc.onbufferedamountlow = null; pump(); }; return; }
+          dc.send(buf.slice(off, off + CH));
+          off += CH;
+          $('sent').textContent = '送っています… ' + Math.round(Math.min(off, buf.byteLength) / buf.byteLength * 100) + '%';
+        }
+        dc.send(JSON.stringify({ t: 'end' }));
+        $('sent').textContent = '送りました（' + Math.round(buf.byteLength / 1024) + 'KB）';
+      })();
+    });
+  });
+
+  /* ---- 1台目（親） ---- */
+  $('host').addEventListener('click', function () {
+    this.disabled = true;
+    status('準備しています…');
+    newPc();
+    wire(pc.createDataChannel('piece', { ordered: true }));
+    pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(gathered).then(function () {
+      var url = location.origin + location.pathname + '#o=' + pack(pc.localDescription.sdp);
+      var q = QR.draw($('offer-qr'), url, 6);
+      log('1台目のQRコード: ' + url.length + '文字・版' + q.version);
+      $('host-box').hidden = false;
+      t0 = Date.now();
+      status('');
+    }).catch(function (e) { status('準備できませんでした：' + e.message); });
+  });
+
+  var stream = null, scanning = false;
+  function stopCamera() {
+    scanning = false;
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    $('video').hidden = true;
+  }
+
+  $('scan').addEventListener('click', function () {
+    var video = $('video');
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (s) {
+      stream = s;
+      video.srcObject = s;
+      video.hidden = false;
+      return video.play();
+    }).then(function () {
+      scanning = true;
+      var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+      (function tick() {
+        if (!scanning) return;
+        if (video.videoWidth) {
+          var k = Math.min(1, 640 / video.videoWidth);   // 大きすぎるとスマホが重くなるので、小さくしてから読む
+          c.width = Math.round(video.videoWidth * k);
+          c.height = Math.round(video.videoHeight * k);
+          g.drawImage(video, 0, 0, c.width, c.height);
+          var r = jsQR(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height, { inversionAttempts: 'dontInvert' });
+          if (r && r.data.indexOf('1~') === 0) {
+            stopCamera();
+            status('つないでいます…');
+            pc.setRemoteDescription({ type: 'answer', sdp: unpack(r.data) }).catch(function (e) { status('読めませんでした：' + e.message); });
+            return;
+          }
+        }
+        requestAnimationFrame(tick);
+      })();
+    }).catch(function () { status('カメラを使えませんでした。カメラの許可を確かめてください。'); });
+  });
+
+  /* ---- 2台目（ふつうのカメラで読んで開いた） ---- */
+  var m = location.hash.match(/^#o=(.+)$/);
+  if (m) {
+    history.replaceState(null, '', location.pathname);
+    $('start').hidden = true;
+    status('準備しています…');
+    t0 = Date.now();
+    newPc();
+    pc.addEventListener('datachannel', function (e) { wire(e.channel); });
+    var offer;
+    try { offer = unpack(decodeURIComponent(m[1])); } catch (e) { status('QRコードの中身が読めませんでした'); return; }
+    pc.setRemoteDescription({ type: 'offer', sdp: offer })
+      .then(function () { return pc.createAnswer(); })
+      .then(function (a) { return pc.setLocalDescription(a); })
+      .then(gathered)
+      .then(function () {
+        var text = pack(pc.localDescription.sdp);
+        var q = QR.draw($('answer-qr'), text, 6);
+        log('2台目のQRコード: ' + text.length + '文字・版' + q.version);
+        $('guest-box').hidden = false;
+        status('');
+      }).catch(function (e) { status('準備できませんでした：' + e.message); });
+  }
+})();
+</script>
+</body>
+</html>
