@@ -4,6 +4,8 @@
   --line: #d9d9d9;
   --paper: #f5f0e6;  /* 古いアルバムの紙のような生成り */
   --paper-deep: #ebe4d6;
+  /* 紙の目：目をこらすと分かるくらいの、うすいざらつき */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.28 0 0 0 0 0.18 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --main: #1e5a4c;
   --main-press: #164439;
   --on-main: #ffffff;     /* メインの色の上の文字 */
@@ -19,6 +21,7 @@
     --line: #3a4843;
     --paper: #121c19;
     --paper-deep: #1b2925;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.9 0 0 0 0 0.85 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     --main: #7cc4ae;
     --main-press: #5fae96;
     --on-main: #10201b;
@@ -33,7 +36,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  background: var(--paper);
+  background: var(--paper) var(--grain);
   color: var(--ink);
   font-family: "Noto Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
   font-size: 16px;
@@ -95,7 +98,7 @@ p { margin: 0 0 16px; }
   padding: 12px 16px;
   border: 1px solid var(--main);
   border-radius: 8px;
-  background: var(--paper);
+  background: transparent;   /* 紙の目が透けて見えるように */
   color: var(--main);
   font: inherit;
   font-weight: 700;
@@ -119,14 +122,20 @@ p { margin: 0 0 16px; }
 
 .button:focus-visible,
 .text-button:focus-visible,
+.back:focus-visible,
 .choice:focus-within {
-  outline: 3px solid #f5a623;
+  /* キーボードで動かしたときの枠。紙の色の上でもはっきり見える濃い色にする */
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
 .file-button { position: relative; }
 
 .text-button {
+  /* 文字だけのボタンも、指で押しやすい高さ（44px）にする */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -232,20 +241,26 @@ p { margin: 0 0 16px; }
   gap: 24px 16px;
 }
 
-/* できたピースを、トランプを配るように1枚ずつ並べる */
+/* できたピースを、トランプを配るように1枚ずつ並べる。
+   まん中の手元から左右へ交互に配り、置いたピースは少しだけ傾いたまま残る */
 .piece-list li {
-  animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 110ms);
+  --from: 1;   /* 左の列は右（まん中）から来る */
+  animation: deal 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 140ms);
 }
+.piece-list li:nth-child(2n) { --from: -1; }
 
 @keyframes deal {
-  from { transform: translate(-30vw, -40px) rotate(-14deg) scale(0.6); opacity: 0; }
-  60% { opacity: 1; }
+  from { transform: translate(calc(var(--from) * 55%), -80px) rotate(calc(var(--from) * 16deg)) scale(0.7); opacity: 0; }
+  50% { opacity: 1; }
   to { transform: none; opacity: 1; }
 }
 
+.piece-list li img { transform: rotate(var(--tilt, 0deg)); }
+
 @media (prefers-reduced-motion: reduce) {
   .piece-list li { animation: none; }
+  .piece-list li img { transform: none; }
 }
 
 .piece-list img {
@@ -281,7 +296,7 @@ p { margin: 0 0 16px; }
   -webkit-touch-callout: none;
 }
 
-#auto-place { display: block; margin-bottom: 20px; }
+#auto-place { display: flex; margin-bottom: 20px; }
 
 /* 組み上がる動画（作っているあいだだけ見せる） */
 .video-canvas {
@@ -345,7 +360,7 @@ textarea {
 }
 
 textarea:focus,
-.date-input:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
+.date-input:focus { outline: 3px solid var(--ink); outline-offset: 1px; }
 
 .date-input {
   display: block;
@@ -407,7 +422,7 @@ textarea:focus,
 #reunion-shot { margin-top: 4px; }
 
 /* 手紙の書き出しの例 */
-.starters { margin: 8px 0 0; font-size: 14px; line-height: 2; }
+.starters { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
 .starters-label { color: var(--sub); margin-right: 12px; }
 .starters .text-button { margin-right: 16px; font-size: 14px; }
 
@@ -579,7 +594,7 @@ main { overflow-x: hidden; overflow-x: clip; }
   border-radius: 50%;
 }
 
-.piece-button::before { left: -13px; background: var(--paper); }   /* 凹 */
+.piece-button::before { left: -13px; background: var(--paper) var(--grain); }   /* 凹 */
 .piece-button::after { right: -12px; background: var(--main); }    /* 凸 */
 .piece-button:active { transform: translateX(4px); }
 .piece-button:active::after { background: var(--main-press); }
@@ -615,8 +630,8 @@ main { overflow-x: hidden; overflow-x: clip; }
 }
 
 /* 待ち受け用・カレンダー */
-.wall-button { display: block; margin-top: 8px; font-size: 14px; text-align: left; }
-.calendar-button { display: block; margin: 8px 0 16px; text-align: left; }
+.wall-button { display: flex; margin-top: 4px; font-size: 14px; text-align: left; }
+.calendar-button { display: flex; flex-wrap: wrap; margin: 4px 0 12px; text-align: left; }
 
 /* そろった瞬間：インスタント写真が現像されるように、うすい色からゆっくり本当の色へ */
 .developing { animation: develop 2.6s ease-out both; }
@@ -675,7 +690,7 @@ main { overflow-x: hidden; overflow-x: clip; }
   line-height: 1.8;
   white-space: pre-wrap;
 }
-#flip-button { display: block; margin: -8px 0 20px; }
+#flip-button { display: flex; margin: -8px 0 16px; }
 /* 手紙が1文字ずつ出てくる（はじめは見えないだけで、場所はとってある） */
 .photo-back-text .ink { opacity: 0; transition: opacity 0.25s ease-out; }
 .photo-back-text .ink.on { opacity: 1; }
@@ -701,8 +716,14 @@ main { overflow-x: hidden; overflow-x: clip; }
 .photo-flip.flipped .stamp { transform: rotateY(180deg) rotate(-10deg); }
 
 /* 昔と今を並べる */
-.now-box { margin: 8px 0 20px; }
-.now-box .hint { margin: 0 0 12px; }
+.now-box { margin: 0; }
+.now-box .hint { margin: 0 0 8px; font-size: 14px; }
+/* そろった画面：大きなボタンは「保存・送る」1つだけ。ほかは文字のボタンを縦に並べる */
+#save-result { margin: 4px 0 20px; }
+.more-actions { margin: 0 0 8px; }
+.more-actions > .text-button,
+.more-actions .now-box > .text-button { display: flex; }
+.more-actions .button { margin: 8px 0 12px; }
 .now-result {
   display: block;
   width: 100%;
