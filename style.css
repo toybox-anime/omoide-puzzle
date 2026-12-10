@@ -32,6 +32,9 @@
 
 * { box-sizing: border-box; }
 
+/* 大きな見出しと年の数字に使う明朝体。スマホに入っている文字を使う（読み込みなし） */
+:root { --mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif; }
+
 html { -webkit-text-size-adjust: 100%; }
 
 body {
@@ -63,7 +66,9 @@ main {
 /* 大きな見出しだけ、手紙や本のような明朝体。スマホに入っている文字を使う（読み込みなし）。本文はゴシックのまま */
 h1 {
   margin: 0 0 20px;
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
+  font-family: var(--mincho);
+  /* 「、」「。」のあとの空きを詰める（本の見出しのように） */
+  font-feature-settings: "palt";
   font-size: 30px;
   line-height: 1.4;
   font-weight: 600;
@@ -524,8 +529,9 @@ textarea:focus,
 .demo-year {
   display: block;
   color: var(--main);
+  font-family: var(--mincho);   /* 見出しとそろえる */
   font-size: 40px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
