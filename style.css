@@ -60,11 +60,13 @@ main {
   letter-spacing: 0.08em;
 }
 
+/* 大きな見出しだけ、手紙や本のような明朝体。スマホに入っている文字を使う（読み込みなし）。本文はゴシックのまま */
 h1 {
   margin: 0 0 20px;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif;
   font-size: 30px;
   line-height: 1.4;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 h1.title {
