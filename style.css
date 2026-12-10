@@ -297,6 +297,7 @@ p { margin: 0 0 16px; }
 }
 
 #auto-place { display: flex; margin-bottom: 20px; }
+#save-sheet { display: flex; margin: 4px 0 8px; text-align: left; }
 
 /* 組み上がる動画（作っているあいだだけ見せる） */
 .video-canvas {

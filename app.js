@@ -403,6 +403,7 @@
     makePieces(state.photo, state.people, $('letter').value.trim(), meetInDays()).then(function (files) {
       state.pieceFiles = files;
       renderPieceList(files);
+      offerSheet(files, state.made);
       dealVideo.offer();
       $('made-calendar').hidden = !state.made.meetIn;
       renderSendWords();
@@ -602,6 +603,65 @@
   }
 
   $('save-all').addEventListener('click', function () { saveFiles(state.pieceFiles); });
+
+  /* ---------- 全員分を1枚の一覧で保存 ----------
+     作った人の控え。組み立てには使えないので、そのことも絵の中に書いておく。
+     共有は押した直後でないと動かないので、先に作っておく */
+  var sheetFile = null, sheetRun = 0;
+
+  function offerSheet(files, m) {
+    var run = ++sheetRun;
+    sheetFile = null;
+    $('save-sheet').hidden = true;
+    var n = files.length;
+    var cols = n <= 4 ? 2 : 3;
+    var W = 1080, pad = 64, gap = 28, head = 190, foot = 110;
+    var cellW = Math.floor((W - pad * 2 - gap * (cols - 1)) / cols);
+    var c = null, g = null, cellH = 0;
+    files.reduce(function (p, f, i) {
+      return p.then(function () {
+        if (run !== sheetRun) return;
+        return loadImage(f).then(function (img) {
+          URL.revokeObjectURL(img.src);
+          if (run !== sheetRun) return;
+          if (!c) {
+            cellH = Math.round(cellW * img.naturalHeight / img.naturalWidth);
+            var rows = Math.ceil(n / cols);
+            c = document.createElement('canvas');
+            c.width = W;
+            c.height = head + rows * cellH + (rows - 1) * gap + foot;
+            g = c.getContext('2d');
+            g.fillStyle = '#f5f0e6';
+            g.fillRect(0, 0, c.width, c.height);
+            g.textAlign = 'left';
+            g.textBaseline = 'alphabetic';
+            g.fillStyle = '#1a1a1a';
+            g.font = 'bold 38px ' + FONT;
+            fitText(g, PC.dateLabel(PC.dayToDate(m.day)) + 'に作ったピース　' + n + '枚', W - pad * 2, pad, 92);
+            g.fillStyle = '#595959';
+            g.font = '26px ' + FONT;
+            fitText(g, '自分の控えです。組み立てには、1枚ずつのピースの画像を使います。', W - pad * 2, pad, 142);
+            g.font = '24px ' + FONT;
+            fitText(g, 'No. ' + PC.idLabel(m.id) + '　思い出パズル　' + PC.SITE, W - pad * 2, pad, c.height - 46);
+          }
+          var x = pad + (i % cols) * (cellW + gap), y = head + Math.floor(i / cols) * (cellH + gap);
+          g.drawImage(img, x, y, cellW, cellH);
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      if (run !== sheetRun || !c) return;
+      return toBlob(c, 'image/jpeg', 0.9).then(function (blob) {
+        c.width = c.height = 0;
+        if (run !== sheetRun) return;
+        sheetFile = new File([blob], 'omoide-puzzle-' + PC.idLabel(m.id) + '-all.jpg', { type: 'image/jpeg' });
+        $('save-sheet').hidden = false;
+      });
+    }).catch(function () { /* 作れなかったときは、ボタンを出さないだけ */ });
+  }
+
+  $('save-sheet').addEventListener('click', function () {
+    if (sheetFile) saveFiles([sheetFile]);
+  });
 
   $('made-calendar').addEventListener('click', function () {
     var m = state.made;
@@ -813,7 +873,26 @@
   $('auto-place').addEventListener('click', function () {
     var a = state.assemble;
     if (!a) return;
-    Object.keys(a.pieces).forEach(function (i) { a.placed[i] = true; });
+    var keys = Object.keys(a.pieces);
+    var todo = keys.filter(function (i) { return !a.placed[i]; });
+    // 全員のピースがそろっているときは、最後の1枚だけ残して、自分の指ではめてもらう
+    if (keys.length === a.cols * a.rows && todo.length > 1) {
+      var last = todo[todo.length - 1];
+      todo.forEach(function (i) { if (i !== last) { a.placed[i] = true; a.shown[i] = true; } });
+      stopHand();
+      startHand();
+      var st = $('assemble-status');
+      st.textContent = '';
+      ['最後の1枚は、', '自分の指ではめてください。'].forEach(function (t) {
+        var sp = document.createElement('span');
+        sp.className = 'nb';
+        sp.textContent = t;
+        st.appendChild(sp);
+      });
+      st.appendChild(document.createTextNode(notesText(a)));
+      return;
+    }
+    keys.forEach(function (i) { a.placed[i] = true; });
     stopHand();
     renderAssembled();
   });
