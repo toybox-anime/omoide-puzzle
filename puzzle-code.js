@@ -341,8 +341,51 @@
     g.stroke(path);
     g.restore();
     region.width = region.height = 0;      // iPhone のメモリを早めに返す
+    if (info.letterLength > 0) drawShowThrough(g, info, path, W, FH);
     drawStrip(g, W, FH, c.height, info, 3);
     return c;
+  }
+
+  /*
+   * 手紙があるピースだけ：形のまわりの白い所に、裏の手紙が透けているような薄い線を描く。
+   * 手紙の文字からは作らない（線から手紙を読めないように）。形の中と、組み立てで使う所には描かない
+   */
+  function drawShowThrough(g, info, path, W, FH) {
+    var t = document.createElement('canvas');
+    t.width = W;
+    t.height = FH;
+    var tg = t.getContext('2d');
+    var seed = (info.id * 31 + info.index * 7919) % 2147483647 || 1;
+    function rnd() { seed = seed * 16807 % 2147483647; return seed / 2147483647; }
+    var gap = W * 0.05, amp = gap * 0.28;
+    tg.strokeStyle = '#e1dcd2';
+    tg.lineWidth = Math.max(1.2, W * 0.0038);
+    tg.lineCap = 'round';
+    tg.lineJoin = 'round';
+    for (var y = gap * 0.9; y < FH - gap * 0.4; y += gap) {
+      var x = W * (0.04 + rnd() * 0.03), end = W * (0.9 + rnd() * 0.06);
+      while (x < end) {
+        // 1語ぶん：高さのちがう小さな山と輪を続けて書く（手書きの字が裏から見えている感じ）
+        var n = 4 + Math.floor(rnd() * 7);
+        tg.beginPath();
+        tg.moveTo(x, y);
+        for (var k = 0; k < n && x < end; k++) {
+          var step = gap * (0.1 + rnd() * 0.12), up = amp * (0.4 + rnd() * 1.6);
+          tg.bezierCurveTo(x + step * 0.1, y - up, x + step * 0.9, y - up, x + step * (0.4 + rnd() * 0.4), y);
+          tg.quadraticCurveTo(x + step, y + amp * 0.3 * rnd(), x + step * 1.1, y);
+          x += step;
+        }
+        tg.stroke();
+        x += gap * (0.2 + rnd() * 0.25);
+      }
+    }
+    // 形の中と、形の線のすぐ外（写真をのばした所）は消す
+    tg.globalCompositeOperation = 'destination-out';
+    tg.fill(path);
+    tg.lineWidth = W * 0.07;
+    tg.stroke(path);
+    g.drawImage(t, 0, 0);
+    t.width = t.height = 0;
   }
 
   // 下の白い帯（文字とマス）。版2と版3で同じ
