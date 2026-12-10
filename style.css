@@ -119,14 +119,20 @@ p { margin: 0 0 16px; }
 
 .button:focus-visible,
 .text-button:focus-visible,
+.back:focus-visible,
 .choice:focus-within {
-  outline: 3px solid #f5a623;
+  /* キーボードで動かしたときの枠。紙の色の上でもはっきり見える濃い色にする */
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
 .file-button { position: relative; }
 
 .text-button {
+  /* 文字だけのボタンも、指で押しやすい高さ（44px）にする */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
@@ -281,7 +287,7 @@ p { margin: 0 0 16px; }
   -webkit-touch-callout: none;
 }
 
-#auto-place { display: block; margin-bottom: 20px; }
+#auto-place { display: flex; margin-bottom: 20px; }
 
 /* 組み上がる動画（作っているあいだだけ見せる） */
 .video-canvas {
@@ -345,7 +351,7 @@ textarea {
 }
 
 textarea:focus,
-.date-input:focus { outline: 3px solid #f5a623; outline-offset: 1px; }
+.date-input:focus { outline: 3px solid var(--ink); outline-offset: 1px; }
 
 .date-input {
   display: block;
@@ -407,7 +413,7 @@ textarea:focus,
 #reunion-shot { margin-top: 4px; }
 
 /* 手紙の書き出しの例 */
-.starters { margin: 8px 0 0; font-size: 14px; line-height: 2; }
+.starters { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
 .starters-label { color: var(--sub); margin-right: 12px; }
 .starters .text-button { margin-right: 16px; font-size: 14px; }
 
@@ -615,8 +621,8 @@ main { overflow-x: hidden; overflow-x: clip; }
 }
 
 /* 待ち受け用・カレンダー */
-.wall-button { display: block; margin-top: 8px; font-size: 14px; text-align: left; }
-.calendar-button { display: block; margin: 8px 0 16px; text-align: left; }
+.wall-button { display: flex; margin-top: 4px; font-size: 14px; text-align: left; }
+.calendar-button { display: flex; flex-wrap: wrap; margin: 4px 0 12px; text-align: left; }
 
 /* そろった瞬間：インスタント写真が現像されるように、うすい色からゆっくり本当の色へ */
 .developing { animation: develop 2.6s ease-out both; }
@@ -675,7 +681,7 @@ main { overflow-x: hidden; overflow-x: clip; }
   line-height: 1.8;
   white-space: pre-wrap;
 }
-#flip-button { display: block; margin: -8px 0 20px; }
+#flip-button { display: flex; margin: -8px 0 16px; }
 /* 手紙が1文字ずつ出てくる（はじめは見えないだけで、場所はとってある） */
 .photo-back-text .ink { opacity: 0; transition: opacity 0.25s ease-out; }
 .photo-back-text .ink.on { opacity: 1; }
