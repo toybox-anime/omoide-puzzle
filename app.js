@@ -1406,7 +1406,14 @@
   }
 
   function buildLetterPaper(a, text) {
-    var W = 1080, pad = 96, size = 44, lh = 84, head = 190, foot = 160;
+    var W = 1080, pad = 96, size = 44, lh = 84, foot = 160;
+    // 上に貼る、そろった写真の大きさ（縦長の写真は高さでおさえる）
+    var u = assembleUnits(a);
+    var pw = u.cw * a.cols, ph = u.ch * a.rows;
+    var k = Math.min(600 / pw, 620 / ph);
+    var PW = Math.round(pw * k), PH = Math.round(ph * k), b = 18, ptop = 110;
+    var headY = ptop + PH + b * 2 + 110;      // 見出しの行
+    var head = headY + 70;                     // 1本目の線の上
     var c = document.createElement('canvas');
     var g = c.getContext('2d');
     g.font = size + 'px ' + FONT;
@@ -1417,6 +1424,7 @@
     g = c.getContext('2d');
     g.fillStyle = '#fbf8f1';
     g.fillRect(0, 0, c.width, c.height);
+    drawTapedPhoto(g, a, u, k, W / 2, ptop + PH / 2 + b, PW, PH, b);
     g.strokeStyle = '#ddd5c4';
     g.lineWidth = 2;
     for (var k = 1; k <= rows; k++) {
@@ -1430,7 +1438,7 @@
     g.textBaseline = 'alphabetic';
     g.fillStyle = '#595959';
     g.font = '30px ' + FONT;
-    g.fillText((a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　' : '') + 'ピースを作った日の手紙', pad, 120);
+    g.fillText((a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　' : '') + 'ピースを作った日の手紙', pad, headY);
     g.fillStyle = '#1a1a1a';
     g.font = size + 'px ' + FONT;
     lines.forEach(function (t, j) { g.fillText(t, pad, head + (j + 1) * lh - 20); });
@@ -1439,6 +1447,35 @@
     fitText(g, PC.dateLabel(new Date()) + 'にそろいました　No. ' + PC.idLabel(a.id) + '　思い出パズル　' + PC.SITE,
       W - pad * 2, pad, c.height - 70);
     return c;
+  }
+
+  // 白いふちのプリント写真を、少し傾けて、上の2つの角をテープでとめたように描く（影はつけない）
+  function drawTapedPhoto(g, a, u, k, cx, cy, PW, PH, b) {
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-2 * Math.PI / 180);
+    g.fillStyle = '#ffffff';
+    g.fillRect(-PW / 2 - b, -PH / 2 - b, PW + b * 2, PH + b * 2);
+    g.strokeStyle = '#e6dfd0';
+    g.lineWidth = 2;
+    g.strokeRect(-PW / 2 - b, -PH / 2 - b, PW + b * 2, PH + b * 2);
+    g.save();
+    g.beginPath();
+    g.rect(-PW / 2, -PH / 2, PW, PH);
+    g.clip();
+    g.translate(-PW / 2, -PH / 2);
+    g.scale(k, k);
+    drawComposite(g, a, u.cw, u.ch, function () { return 1; });
+    g.restore();
+    g.fillStyle = 'rgba(226, 214, 180, 0.8)';
+    [[-1, -28], [1, 28]].forEach(function (t) {
+      g.save();
+      g.translate(t[0] * (PW / 2 + b - 30), -PH / 2 - b + 4);
+      g.rotate(t[1] * Math.PI / 180);
+      g.fillRect(-70, -20, 140, 40);
+      g.restore();
+    });
+    g.restore();
   }
 
   function offerLetterPaper(a, text) {
