@@ -927,6 +927,8 @@
   });
 
   var FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif';
+  // 便せんの手紙の文だけ明朝体（画面の手紙とそろえる）
+  var MINCHO = '"Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "Noto Serif CJK JP", serif';
 
   // 組み上がった写真を描く。alpha(i) で、はまりかけのピースの濃さを決める
   // quiet のときは「◯枚目はまだ」を書かない（動画用）
@@ -1525,7 +1527,7 @@
     var head = headY + 70;                     // 1本目の線の上
     var c = document.createElement('canvas');
     var g = c.getContext('2d');
-    g.font = size + 'px ' + FONT;
+    g.font = size + 'px ' + MINCHO;
     var lines = wrapLetter(g, text, W - pad * 2);
     var rows = Math.max(6, lines.length + 1);
     c.width = W;
@@ -1549,7 +1551,7 @@
     g.font = '30px ' + FONT;
     g.fillText((a.day !== null ? PC.dateLabel(PC.dayToDate(a.day)) + '　' : '') + 'ピースを作った日の手紙', pad, headY);
     g.fillStyle = '#1a1a1a';
-    g.font = size + 'px ' + FONT;
+    g.font = size + 'px ' + MINCHO;
     lines.forEach(function (t, j) { g.fillText(t, pad, head + (j + 1) * lh - 20); });
     g.fillStyle = '#595959';
     g.font = '26px ' + FONT;
