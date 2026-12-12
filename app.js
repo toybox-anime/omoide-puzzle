@@ -2024,7 +2024,15 @@
     state.solo = { n: n, img: img, id: id, M: M, time: null };
     $('solo-board').classList.remove('developing');
     soloVideo.reset();
-    $('solo-title').textContent = 'ピースを指で動かして、はめてください';
+    // 変なところで折り返さないよう、意味のまとまりで分ける（「はめてくだ／さい」にならないように）
+    var soloTitle = $('solo-title');
+    soloTitle.textContent = '';
+    ['ピースを指で動かして、', 'はめてください'].forEach(function (t) {
+      var sp = document.createElement('span');
+      sp.className = 'nb';
+      sp.textContent = t;
+      soloTitle.appendChild(sp);
+    });
     $('solo-status').textContent = '';
     show('solo');   // 盤の幅を測るため、先に画面を出す
     var all = [];
