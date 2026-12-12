@@ -178,10 +178,32 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* はじめの画面の説明 */
 .notes {
+  position: relative;
   margin-top: 64px;
   padding-top: 32px;
   border-top: 1px solid var(--line);
 }
+
+/* 区切り線に、ピースの出っぱりを1つだけ（.notes と .solo）。線の上に紙の色をかぶせて、線が出っぱりの形に見えるようにする */
+.notes::before,
+.solo::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 28px;
+  width: 22px;
+  height: 13px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 11px 11px 0 0;
+  background: var(--paper) var(--grain);
+}
+
+/* 説明の文章は、本のように書き出しを1字下げる */
+.lead,
+.notes p,
+.solo p { text-indent: 1em; }
 
 .notes p { color: var(--sub); margin-bottom: 28px; }
 
@@ -237,6 +259,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 }
 
 .solo {
+  position: relative;
   margin-top: 56px;
   padding-top: 28px;
   border-top: 1px solid var(--line);
@@ -380,6 +403,8 @@ textarea {
   color: var(--ink);
 }
 
+#letter { font-family: var(--mincho); }   /* 手紙を書く欄も明朝体 */
+
 textarea:focus,
 .date-input:focus { outline: 3px solid var(--ink); outline-offset: 1px; }
 
@@ -425,6 +450,7 @@ textarea:focus,
 
 #letter-text {
   margin: 0;
+  font-family: var(--mincho);   /* 手紙は便せんらしく明朝体 */
   font-size: 18px;
   white-space: pre-wrap;
 }
