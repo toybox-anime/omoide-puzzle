@@ -1,4 +1,4 @@
 User-agent: *
 Disallow: /test/
 
-Sitemap: https://puzzle.nano-toy-lab.com/sitemap.xml
+Sitemap: https://toybox-anime.github.io/omoide-puzzle/sitemap.xml
